@@ -162,6 +162,26 @@
             StandardButtons="Cancel,Ok"
             x:Name="CoordinateDialog">
             <StackPanel Spacing="8">
+                <TextBlock Text="页面范围（含起止页）：" />
+                <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
+                    <atom:NumericUpDown
+                        FormatString="0"
+                        Grid.Column="0"
+                        Increment="1"
+                        Minimum="1"
+                        Value="1"
+                        AutomationProperties.Name="起始页码"
+                        x:Name="CoordinateStartPageInput" />
+                    <TextBlock Grid.Column="1" Text="至" VerticalAlignment="Center" />
+                    <atom:NumericUpDown
+                        FormatString="0"
+                        Grid.Column="2"
+                        Increment="1"
+                        Minimum="1"
+                        Value="1"
+                        AutomationProperties.Name="结束页码"
+                        x:Name="CoordinateEndPageInput" />
+                </Grid>
                 <TextBlock Text="请输入整数偏移量：" />
                 <atom:NumericUpDown
                     Increment="1"

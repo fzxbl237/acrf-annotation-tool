@@ -34,7 +34,6 @@ public class DataGridColumnHeader : Control
     private AtomFlyout? _filterFlyout;
     private AtomFlyout? _columnChooserFlyout;
     private DataGridFilterPopup? _filterContent;
-    private static MenuSurface? _activeContextMenu;
     private bool _isResizing;
     private double _resizeStartX;
     private double _resizeStartWidth;
@@ -286,7 +285,6 @@ public class DataGridColumnHeader : Control
         var grid = OwningColumn.DataGridOwner;
         bool hasFilter = grid.Columns.Any(c => c.IsFiltered);
 
-        _activeContextMenu?.Close(returnFocus: false);
         var menu = new MenuSurface
         {
             Variant = MenuSurfaceVariant.Context,
@@ -312,12 +310,6 @@ public class DataGridColumnHeader : Control
         };
         clearAllItem.Click += (_, _) => grid.ClearAllFilters();
         menu.Items.Add(clearAllItem);
-
-        _activeContextMenu = menu;
-        menu.Closed += (_, _) =>
-        {
-            if (ReferenceEquals(_activeContextMenu, menu)) _activeContextMenu = null;
-        };
 
         // Anchor to the stable headers presenter so column visibility changes do not detach the menu.
         menu.OpenAt(target, e.GetPosition(target));

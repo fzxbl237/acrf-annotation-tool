@@ -132,10 +132,12 @@ public class DataGridRow : Control
 
         if (OwningGrid.GridLinesVisibility is DataGridGridLinesVisibility.Horizontal or DataGridGridLinesVisibility.Both)
         {
+            var lineThickness = OwningGrid.GridLineThickness;
+            var lineY = Math.Max(0, Bounds.Height - lineThickness / 2);
             context.DrawLine(
-                new Pen(new SolidColorBrush(Color.Parse("#E8E8E8")), 0.5),
-                new Point(0, Math.Max(0, Bounds.Height - 0.25)),
-                new Point(Bounds.Width, Math.Max(0, Bounds.Height - 0.25)));
+                new Pen(new SolidColorBrush(Color.Parse("#E8E8E8")), lineThickness),
+                new Point(0, lineY),
+                new Point(Bounds.Width, lineY));
         }
     }
 

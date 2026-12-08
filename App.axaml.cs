@@ -41,6 +41,7 @@ public partial class App : Application
             services.AddSingleton<TemplateVariableDomainCatalog>();
             services.AddSingleton<SuggestionOptionsAsyncLoader>();
             services.AddSingleton<IMessageService, MessageService>();
+            services.AddSingleton<IUpdateService, UpdateService>();
             services.AddSingleton<MainWindowViewModel>();
 
             _serviceProvider = services.BuildServiceProvider();

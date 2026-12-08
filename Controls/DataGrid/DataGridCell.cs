@@ -236,7 +236,29 @@ public class DataGridCell : Control
             AutoCompleteDiagnostics.Log($"Cell.BeginEdit.mounted cell={GetHashCode():X8} borderChild={_border.Child.GetType().Name}");
         }
         IsEditing = true;
-        var focused = _editingElement.Focus();
+        bool focused;
+        if (editingEventArgs is TextInputEventArgs { Text: { Length: > 0 } text })
+        {
+            // Redirect the first input after the editor is mounted and focused, so it goes
+            // through the same text handling (including numeric drafts) as later input.
+            if (_editingElement is TemplatedControl control)
+                control.ApplyTemplate();
+            if (Column.GetTextInputEditor(_editingElement) is { } editor)
+            {
+                // NumericUpDown hosts its textbox inside the spinner's content presenter.
+                // Realize that content before focusing the textbox for the next keystroke.
+                if (TopLevel.GetTopLevel(editor) == null)
+                    UpdateLayout();
+                editor.ApplyTemplate();
+                focused = editor.Focus();
+                editor.SelectAll();
+                editor.RaiseEvent(new TextInputEventArgs { RoutedEvent = TextInputEvent, Text = text });
+            }
+            else
+                focused = _editingElement.Focus();
+        }
+        else
+            focused = _editingElement.Focus();
         AutoCompleteDiagnostics.Log($"Cell.BeginEdit.focused cell={GetHashCode():X8} returned={focused} editing={IsEditing} elementFocused={_editingElement.IsFocused} elementFocusWithin={_editingElement.IsKeyboardFocusWithin}");
     }
 
@@ -489,8 +511,9 @@ public class DataGridCell : Control
             DataGridGridLinesVisibility.Vertical or DataGridGridLinesVisibility.Both;
         bool showHorizontal = OwningRow?.OwningGrid?.GridLinesVisibility is
             DataGridGridLinesVisibility.Horizontal or DataGridGridLinesVisibility.Both;
-        double right = showVertical ? 0.5 : 0;
-        double bottom = showHorizontal ? 0.5 : 0;
+        double lineThickness = OwningRow?.OwningGrid?.GridLineThickness ?? 1;
+        double right = showVertical ? lineThickness : 0;
+        double bottom = showHorizontal ? lineThickness : 0;
 
         if (IsEditing)
         {
@@ -516,31 +539,31 @@ public class DataGridCell : Control
                 _border.BorderBrush = GridLineBrush;
                 _border.BorderThickness = new Thickness(0, 0, right, bottom);
             }
-            else _border.BorderThickness = new Thickness(0.5);
+            else _border.BorderThickness = new Thickness(lineThickness);
         }
         else if (ValidationSeverity == DataGridValidationSeverity.InValid)
         {
             _border.Background = new SolidColorBrush(Color.Parse("#fab6b6"));
             _border.BorderBrush = new SolidColorBrush(Color.Parse("#f56c6c"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
+            _border.BorderThickness = new Thickness(lineThickness, lineThickness, right, bottom);
         }
         else if (ValidationSeverity == DataGridValidationSeverity.Error)
         {
             _border.Background = new SolidColorBrush(Color.Parse("#fab6b6"));
             _border.BorderBrush = new SolidColorBrush(Color.Parse("#f56c6c"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
+            _border.BorderThickness = new Thickness(lineThickness, lineThickness, right, bottom);
         }
         else if (ValidationSeverity == DataGridValidationSeverity.Warning)
         {
             _border.Background = new SolidColorBrush(Color.Parse("#f3d19e"));
             _border.BorderBrush = new SolidColorBrush(Color.Parse("#e6a23c"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
+            _border.BorderThickness = new Thickness(lineThickness, lineThickness, right, bottom);
         }
         else if (ValidationSeverity == DataGridValidationSeverity.Info)
         {
             _border.Background = new SolidColorBrush(Color.Parse("#EEF6FF"));
             _border.BorderBrush = new SolidColorBrush(Color.Parse("#0078D4"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
+            _border.BorderThickness = new Thickness(lineThickness, lineThickness, right, bottom);
         }
         else if (IsFrozenCell())
         {

@@ -9,7 +9,8 @@ public sealed record ApplicationSettings(
     bool? IsPdfAnnotationEditingEnabled = null,
     bool Language = false,
     Dock.Controls.DockLayoutState? PanelDock = null,
-    Dock.Controls.DockLayoutState? PdfDock = null);
+    Dock.Controls.DockLayoutState? PdfDock = null,
+    string? GitHubToken = null);
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(ApplicationSettings))]
@@ -25,7 +26,7 @@ public static class ApplicationSettingsStore
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "AcrfAnnotationTool");
 
-    private static string SettingsFilePath => Path.Combine(
+    internal static string SettingsFilePath => Path.Combine(
         SettingsDirectoryPath,
         "settings.json");
 

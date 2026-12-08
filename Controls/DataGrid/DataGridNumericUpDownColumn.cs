@@ -91,8 +91,15 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
         Dispatcher.UIThread.Post(() => numericUpDown.Focus(), DispatcherPriority.Input);
     }
 
+    internal override bool SupportsTextInput => true;
+
+    internal override TextBox? GetTextInputEditor(Control editingElement) =>
+        (editingElement as DataGridNumericUpDown)?.Editor;
+
     public override object? PrepareCellForEdit(Control editingElement, RoutedEventArgs? editingEventArgs)
     {
+        if (editingElement is DataGridNumericUpDown editor)
+            editor.IsTextInputEdit = editingEventArgs is TextInputEventArgs;
         return editingElement is AtomNumericUpDown numericUpDown ? numericUpDown.Value : null;
     }
 
@@ -111,10 +118,18 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
     {
         protected override System.Type StyleKeyOverride => typeof(AtomNumericUpDown);
 
+        public TextBox? Editor { get; private set; }
+        public bool IsTextInputEdit { get; set; }
+
         protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
         {
             base.OnApplyTemplate(e);
-            var textBox = e.NameScope.Find<TextBox>("PART_TextBox");
+            var textBox = Editor = e.NameScope.Find<TextBox>("PART_TextBox");
+            if (IsTextInputEdit)
+            {
+                IsTextInputEdit = false;
+                return;
+            }
             if (textBox == null)
                 return;
 

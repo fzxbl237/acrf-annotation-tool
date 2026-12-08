@@ -19,6 +19,21 @@ public partial class MainWindow : Window
         Closing += OnClosing;
     }
 
+    internal bool TryPrepareForUpdateExit() => true;
+
+    internal void AllowCloseForUpdate()
+    {
+        _isShutdownConfirmationPending = false;
+        CloseShutdownConfirmation();
+        var editor = this.GetVisualDescendants().OfType<AcrfEditorView>().FirstOrDefault();
+        if (editor != null && !editor.TrySaveDockLayout(out var error))
+        {
+            System.Diagnostics.Trace.TraceWarning($"布局保存失败：{error}");
+        }
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        _allowClose = true;
+    }
+
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         if (_allowClose)

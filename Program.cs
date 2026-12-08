@@ -5,6 +5,7 @@ using AtomUI;
 using AtomUI.Desktop.Controls;
 using AtomUI.Localization;
 using AtomUI.Theme;
+using AcrfAnnotationTool.Services.Updates;
 
 namespace AcrfAnnotationTool;
 
@@ -29,7 +30,15 @@ internal sealed class AcrfProjectFontCollection : FontCollectionBase
 internal static class Program
 {
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    public static int Main(string[] args)
+    {
+        if (AcrfUpgradeRunner.IsUpgradeProcess(args))
+        {
+            return AcrfUpgradeRunner.RunUpgradeAsync().GetAwaiter().GetResult();
+        }
+
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 
     public static AppBuilder BuildAvaloniaApp()
     {

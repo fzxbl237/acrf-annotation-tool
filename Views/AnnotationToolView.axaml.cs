@@ -130,6 +130,14 @@ public partial class AnnotationToolView : UserControl
 
     private void OpenCoordinateDialog(PatChesDataGridRow row, CoordinateOperation operation)
     {
+        if (DataContext is not AcrfDocumentViewModel viewModel)
+            return;
+
+        var pageCount = GetCoordinatePageCount(viewModel);
+        CoordinateStartPageInput.Maximum = pageCount;
+        CoordinateEndPageInput.Maximum = pageCount;
+        CoordinateStartPageInput.Value = 1;
+        CoordinateEndPageInput.Value = pageCount;
         _pendingCoordinateOperation = operation;
         CoordinateDialog.Title = GetCoordinateOperationTitle(operation);
         CoordinateOffsetInput.Value = 0;
@@ -165,11 +173,25 @@ public partial class AnnotationToolView : UserControl
         if (DataContext is not AcrfDocumentViewModel viewModel)
             return;
 
+        var pageCount = GetCoordinatePageCount(viewModel);
+        if (CoordinateStartPageInput.Value is not decimal startPage ||
+            CoordinateEndPageInput.Value is not decimal endPage ||
+            startPage != decimal.Truncate(startPage) || endPage != decimal.Truncate(endPage) ||
+            startPage < 1 || endPage > pageCount || startPage > endPage)
+        {
+            CoordinateErrorText.Text = $"请输入 1 至 {pageCount} 之间的整数页码，且起始页不能大于结束页。";
+            CoordinateErrorText.IsVisible = true;
+            return;
+        }
+
         var updates = new List<(Annotation Annotation, int X, int Y)>();
         try
         {
             foreach (var annotation in viewModel.Annotations)
             {
+                if (annotation.PageNum < startPage || annotation.PageNum > endPage)
+                    continue;
+
                 var x = annotation.X;
                 var y = annotation.Y;
                 switch (_pendingCoordinateOperation)
@@ -200,6 +222,11 @@ public partial class AnnotationToolView : UserControl
 
         dialog.IsOpen = false;
     }
+
+    private static int GetCoordinatePageCount(AcrfDocumentViewModel viewModel) =>
+        viewModel.PdfPageCount > 0
+            ? viewModel.PdfPageCount
+            : Math.Max(1, viewModel.Annotations.Select(annotation => annotation.PageNum).DefaultIfEmpty(1).Max());
 
     private static string GetCoordinateOperationTitle(CoordinateOperation operation) => operation switch
     {

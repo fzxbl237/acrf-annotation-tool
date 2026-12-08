@@ -9,9 +9,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using TextBlock = Avalonia.Controls.TextBlock;
+using TextBox = Avalonia.Controls.TextBox;
 
 namespace PatChes.Controls.DataGrid;
 
@@ -113,12 +115,22 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
         return autoComplete;
     }
 
+    internal override bool SupportsTextInput => true;
+
+    internal override TextBox? GetTextInputEditor(Control editingElement) =>
+        (editingElement as DataGridAutoComplete)?.Editor;
+
     public override object? PrepareCellForEdit(Control editingElement, RoutedEventArgs? editingEventArgs)
     {
         if (editingElement is not AtomAutoComplete autoComplete)
             return null;
 
         var originalValue = autoComplete.GetValue(AbstractAutoComplete.ValueProperty);
+        if (editingEventArgs is TextInputEventArgs && autoComplete is DataGridAutoComplete editor)
+        {
+            editor.IsTextInputEdit = true;
+            return originalValue;
+        }
 
         void OpenDropDown()
         {
@@ -172,6 +184,9 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
     {
         protected override System.Type StyleKeyOverride => typeof(AtomAutoComplete);
 
+        public TextBox? Editor => TextInputBox;
+        public bool IsTextInputEdit { get; set; }
+
         protected override void OnInitialized()
         {
             base.OnInitialized();
@@ -182,7 +197,12 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
         protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
         {
             base.OnApplyTemplate(e);
-            var textBox = e.NameScope.Find<Avalonia.Controls.TextBox>("PART_TextBox");
+            var textBox = TextInputBox;
+            if (IsTextInputEdit)
+            {
+                IsTextInputEdit = false;
+                return;
+            }
             if (textBox == null)
                 return;
 

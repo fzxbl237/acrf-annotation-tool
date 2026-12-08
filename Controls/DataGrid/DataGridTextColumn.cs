@@ -95,6 +95,10 @@ public class DataGridTextColumn : DataGridBoundColumn
         return lineEdit;
     }
 
+    internal override bool SupportsTextInput => true;
+
+    internal override TextBox? GetTextInputEditor(Control editingElement) => editingElement as LineEdit;
+
     public override object? PrepareCellForEdit(Control editingElement, RoutedEventArgs? editingEventArgs)
     {
         if (editingElement is LineEdit lineEdit)

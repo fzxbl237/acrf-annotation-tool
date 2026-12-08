@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -38,6 +39,7 @@ public class MenuSurface : HeaderedItemsControl
     public const string OpenPseudoClass = ":open";
     public const string DangerHighlightPseudoClass = ":danger-highlight";
 
+    private static readonly ConditionalWeakTable<TopLevel, MenuSurface> ActiveContextMenus = new();
     private static readonly TimeSpan HighlightGrace = TimeSpan.FromMilliseconds(70);
 
     // Hovering a row with a submenu opens it after a short dwell, like the platform menus: sweeping the pointer down a
@@ -183,6 +185,7 @@ public class MenuSurface : HeaderedItemsControl
     private bool _reopenPending;
     private bool _keyboardModality;
     private TopLevel? _dismissTopLevel;
+    private TopLevel? _contextMenuTopLevel;
 
 
     static MenuSurface()
@@ -349,7 +352,7 @@ public class MenuSurface : HeaderedItemsControl
     private void ShowPopup()
     {
         var target = PlacementTarget;
-        if (target is null || TopLevel.GetTopLevel(target) is null ||
+        if (target is null || TopLevel.GetTopLevel(target) is not { } topLevel ||
             (_popup is null || !ReferenceEquals(_popup.Child, this)) && this.GetVisualParent() is not null)
         {
             // No anchor, or the surface is placed inline in a layout: it cannot float.
@@ -365,6 +368,11 @@ public class MenuSurface : HeaderedItemsControl
         {
             return;
         }
+        if (Variant == MenuSurfaceVariant.Context && ParentMenu is null && !ActivateContextMenu(topLevel))
+        {
+            SetCurrentValue(IsOpenProperty, false);
+            return;
+        }
         EnsurePopup();
         var popup = _popup!;
         if (!ReferenceEquals(popup.Parent, target))
@@ -377,6 +385,8 @@ public class MenuSurface : HeaderedItemsControl
         }
         popup.PlacementTarget = target;
         popup.OverlayInputPassThroughElement = ParentMenu ?? target;
+        // Let an outside right-click dismiss this menu and reach the next target in the same gesture.
+        popup.OverlayDismissEventPassThrough = Variant == MenuSurfaceVariant.Context;
         popup.Configure(Variant, Side, Alignment, AnchorGap, _anchorPoint);
         SetActive(null, false, animate: false);
         _hoveredEntry = null;
@@ -385,8 +395,33 @@ public class MenuSurface : HeaderedItemsControl
         if (!popup.IsOpen)
         {
             _popupOpen = false;
+            ReleaseContextMenu();
             SetCurrentValue(IsOpenProperty, false);
         }
+    }
+
+    private bool ActivateContextMenu(TopLevel topLevel)
+    {
+        ActiveContextMenus.TryGetValue(topLevel, out var previous);
+        // Register first so the old menu's Closed handler cannot clear the replacement.
+        ActiveContextMenus.AddOrUpdate(topLevel, this);
+        _contextMenuTopLevel = topLevel;
+        if (previous is not null && !ReferenceEquals(previous, this))
+        {
+            previous.Close(returnFocus: false);
+        }
+
+        return IsOpen && ActiveContextMenus.TryGetValue(topLevel, out var active) && ReferenceEquals(active, this);
+    }
+
+    private void ReleaseContextMenu()
+    {
+        if (_contextMenuTopLevel is { } topLevel &&
+            ActiveContextMenus.TryGetValue(topLevel, out var active) && ReferenceEquals(active, this))
+        {
+            ActiveContextMenus.Remove(topLevel);
+        }
+        _contextMenuTopLevel = null;
     }
 
     private void HidePopup()
@@ -394,6 +429,10 @@ public class MenuSurface : HeaderedItemsControl
         StopGrace();
         CancelSubmenuTimers();
         _hoveredEntry = null;
+        if (!_popupOpen)
+        {
+            ReleaseContextMenu();
+        }
         if (_popup is not { } popup || !_popupOpen || _closing)
         {
             _reopenPending = false;
@@ -457,6 +496,7 @@ public class MenuSurface : HeaderedItemsControl
         var wasClosing = _closing;
         _closing = false;
         _popupOpen = false;
+        ReleaseContextMenu();
         DetachDismissHandlers();
         PseudoClasses.Set(OpenPseudoClass, false);
         SetActive(null, false, animate: false);

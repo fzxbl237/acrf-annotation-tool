@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using AtomUI.Desktop.Controls;
 using AcrfAnnotationTool.Services.Interface;
 using AtomMessage = AtomUI.Desktop.Controls.Message;
@@ -27,7 +28,16 @@ public sealed class MessageService : IMessageService, IDisposable
 
     private void Show(string message, MessageType type)
     {
-        GetMessageManager()?.Show(new AtomMessage(message, type));
+        void ShowOnUiThread() => GetMessageManager()?.Show(new AtomMessage(message, type));
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ShowOnUiThread();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(ShowOnUiThread);
+        }
     }
 
     private WindowMessageManager? GetMessageManager()

@@ -19,6 +19,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
 using AtomButton = AtomUI.Desktop.Controls.Button;
 using AtomIconButton = AtomUI.Desktop.Controls.IconButton;
@@ -84,18 +85,52 @@ public class DataGrid : TemplatedControl
         ApplyFilterChange();
     }
 
+    private TopLevel? _scalingTopLevel;
+    internal double GridLineThickness { get; private set; } = 1;
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _scalingTopLevel = TopLevel.GetTopLevel(this);
+        if (_scalingTopLevel != null)
+            _scalingTopLevel.ScalingChanged += OnScalingChanged;
+        UpdateGridLineThickness();
         SyncErrorFilterSubscriptions();
         if (_showErrorsOnly) ApplyFilterChange();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_scalingTopLevel != null)
+            _scalingTopLevel.ScalingChanged -= OnScalingChanged;
+        _scalingTopLevel = null;
         foreach (var item in _errorFilterItems) item.ErrorsChanged -= OnErrorFilterItemChanged;
         _errorFilterItems.Clear();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnScalingChanged(object? sender, EventArgs e) => UpdateGridLineThickness();
+
+    private void UpdateGridLineThickness()
+    {
+        // Keep the 0.5 DIP style at high DPI, but never round a grid line down to zero pixels.
+        GridLineThickness = Math.Max(0.5, 1 / (_scalingTopLevel?.RenderScaling ?? 1));
+        UpdateHeaderBorderThickness();
+        foreach (var row in _realizedRows.Concat(_rowPool))
+        {
+            row.RefreshVisuals();
+            row.InvalidateVisual();
+        }
+        _dragPreviewRow?.RefreshVisuals();
+        _dragPreviewRow?.InvalidateVisual();
+    }
+
+    private void UpdateHeaderBorderThickness()
+    {
+        if (_headerClipper == null) return;
+        bool hasVisibleHeader = Columns.Any(column =>
+            column.IsVisible && !string.IsNullOrWhiteSpace(column.Header?.ToString()));
+        _headerClipper.BorderThickness = new Thickness(0, hasVisibleHeader ? GridLineThickness : 0, 0, GridLineThickness);
     }
 
     private bool HasRowError(object item)
@@ -1502,7 +1537,7 @@ public class DataGrid : TemplatedControl
         {
             ClipToBounds = true,
             BorderBrush = new SolidColorBrush(Color.Parse("#D0D0D0")),
-            BorderThickness = new Thickness(0, 0.5, 0, 0.5),
+            BorderThickness = new Thickness(0, GridLineThickness, 0, GridLineThickness),
             Background = HeaderBackground,
             ZIndex = 10,
         };
@@ -1858,14 +1893,7 @@ public class DataGrid : TemplatedControl
                 _headersPresenter.Children.Add(header);
             }
         }
-        if (_headerClipper != null)
-        {
-            bool hasVisibleHeader = Columns.Any(column =>
-                column.IsVisible && !string.IsNullOrWhiteSpace(column.Header?.ToString()));
-            _headerClipper.BorderThickness = hasVisibleHeader
-                ? new Thickness(0, 0.5, 0, 0.5)
-                : new Thickness(0, 0, 0, 0.5);
-        }
+        UpdateHeaderBorderThickness();
 
         _headersPresenter.InvalidateMeasure();
         _headersPresenter.InvalidateArrange();
@@ -3057,16 +3085,16 @@ public class DataGrid : TemplatedControl
         var sourceRows = matrix.Select(row => row.ToArray()).ToArray();
         var sourceColumnCount = sourceRows.Max(row => row.Length);
         if (sourceColumnCount == 0) return;
-        var selectionRows = _selectedCells.Count > 0 ? _selectedCells.Max(p => p.RowIndex) - start.Value.RowIndex + 1 : 1;
-        var selectionColumns = _selectedCells.Count > 0 ? _selectedCells.Max(p => p.ColumnIndex) - start.Value.ColumnIndex + 1 : 1;
-        var fillSelection = (selectionRows > sourceRows.Length || selectionColumns > sourceColumnCount) &&
-            selectionRows % sourceRows.Length == 0 && selectionColumns % sourceColumnCount == 0;
-        var targetRowCount = fillSelection
-            ? _selectedCells.Max(position => position.RowIndex) - start.Value.RowIndex + 1
-            : sourceRows.Length;
-        var targetColumnCount = fillSelection
-            ? _selectedCells.Max(position => position.ColumnIndex) - start.Value.ColumnIndex + 1
-            : sourceColumnCount;
+        var selectionRows = selection.Count > 0 ? selection.Max(p => p.RowIndex) - start.Value.RowIndex + 1 : 1;
+        var selectionColumns = selection.Count > 0 ? selection.Max(p => p.ColumnIndex) - start.Value.ColumnIndex + 1 : 1;
+        var isRectangularSelection = selection.Count == (long)selectionRows * selectionColumns;
+        var rowsFit = selectionRows % sourceRows.Length == 0;
+        var columnsFit = selectionColumns % sourceColumnCount == 0;
+        // A rectangular selection can repeat along one axis even when the source is wider or taller.
+        var targetRowCount = rowsFit && (isRectangularSelection || columnsFit) ? selectionRows : sourceRows.Length;
+        var targetColumnCount = columnsFit && (isRectangularSelection || rowsFit) ? selectionColumns : sourceColumnCount;
+        var fillSparseSelection = !isRectangularSelection &&
+            (targetRowCount > sourceRows.Length || targetColumnCount > sourceColumnCount);
         var items = GetItemsList();
         if (IsReadOnly || _isEditing) return;
         using var history = BeginHistory();
@@ -3080,7 +3108,7 @@ public class DataGrid : TemplatedControl
                 var rowIndex = start.Value.RowIndex + rowOffset;
                 var columnIndex = start.Value.ColumnIndex + columnOffset;
                 var position = new DataGridCellPosition(rowIndex, columnIndex);
-                if (fillSelection && !_selectedCells.Contains(position))
+                if (fillSparseSelection && !selection.Contains(position))
                     continue;
                 if (rowIndex < 0 || rowIndex >= items.Count || columnIndex < 0 || columnIndex >= Columns.Count)
                     continue;
@@ -3292,11 +3320,13 @@ public class DataGrid : TemplatedControl
             hasSelectedBottom ? 0 : 0.5);
     }
 
-    public void BeginEdit(DataGridCell cell)
+    public void BeginEdit(DataGridCell cell) => BeginEdit(cell, null);
+
+    private bool BeginEdit(DataGridCell cell, RoutedEventArgs? editingEventArgs)
     {
         if (IsReadOnly || cell.Column?.IsReadOnly == true || cell.DataItem == null || _isEditing)
         {
-            return;
+            return false;
         }
 
         _isEditing = true;
@@ -3306,21 +3336,22 @@ public class DataGrid : TemplatedControl
         if (cell.Column is DataGridBoundColumn bound && !string.IsNullOrWhiteSpace(bound.BindingPath) &&
             DataGridBoundColumn.GetItemProperty(cell.DataItem, bound.BindingPath) is { CanWrite: true } property)
             _editingSnapshot = new CellChange(cell.DataItem, property, property.GetValue(cell.DataItem), null);
-        cell.BeginEdit();
+        cell.BeginEdit(editingEventArgs);
         _isEditing = cell.IsEditing;
         if (!_isEditing) _editingSnapshot = null;
-        if (cell.Column != null && cell.OwningRow != null && cell.ContentControl != null)
+        if (_isEditing && cell.Column != null && cell.OwningRow != null && cell.ContentControl != null)
         {
             RaiseEvent(new DataGridPreparingCellForEditEventArgs(
                 cell.Column,
                 cell.OwningRow,
-                new RoutedEventArgs(),
+                editingEventArgs ?? new RoutedEventArgs(),
                 cell.ContentControl)
             {
                 RoutedEvent = PreparingCellForEditEvent,
                 Source = this
             });
         }
+        return _isEditing;
     }
 
     internal void EndEditBeforeLayoutChange()
@@ -3491,6 +3522,28 @@ public class DataGrid : TemplatedControl
         }
     }
 
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        base.OnTextInput(e);
+        if (e.Handled || _isEditing || IsReadOnly || string.IsNullOrEmpty(e.Text) || e.Text.Any(char.IsControl) ||
+            _currentCell is not { IsEditing: false, IsEffectivelyEnabled: true,
+                Column: { IsReadOnly: false, IsVisible: true, SupportsTextInput: true } column,
+                OwningRow: { } row } cell)
+            return;
+
+        // A click focuses the grid; keyboard navigation focuses the cell itself.
+        // Leave text from search, headers and other child controls alone.
+        if ((!ReferenceEquals(e.Source, this) && !ReferenceEquals(e.Source, cell)) ||
+            row.OwningGrid != this || row.Index < 0 || !cell.IsAttachedToVisualTree())
+            return;
+
+        var isSelected = SelectionUnit == DataGridSelectionUnit.Cell
+            ? _selectedCells.Contains(new DataGridCellPosition(row.Index, column.Index))
+            : row.IsSelected;
+        if (isSelected && BeginEdit(cell, e))
+            e.Handled = true;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -3499,7 +3552,12 @@ public class DataGrid : TemplatedControl
             if (_currentCell?.Column is DataGridPopupColumn)
                 return;
 
-            if (e.Key == Key.Escape) { CancelEdit(); e.Handled = true; }
+            if (e.Key == Key.Escape)
+            {
+                CancelEdit();
+                _currentCell?.Focus();
+                e.Handled = true;
+            }
             else if (e.Key == Key.Enter) { CommitEdit(); Navigate(0, 1); e.Handled = true; }
             else if (e.Key == Key.Tab) { CommitEdit(); Navigate(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1, 0); e.Handled = true; }
             return;

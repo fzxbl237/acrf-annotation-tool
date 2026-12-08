@@ -119,6 +119,11 @@ public abstract class DataGridColumn : AvaloniaObject
         return null;
     }
 
+    // Selection-only editors (such as check boxes and combo boxes) don't start on text input.
+    internal virtual bool SupportsTextInput => false;
+
+    internal virtual TextBox? GetTextInputEditor(Control editingElement) => null;
+
     /// <summary>
     /// Called when the cell enters editing mode. Returns the unedited value for undo support.
     /// </summary>

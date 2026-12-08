@@ -73,6 +73,7 @@ public partial class AcrfDocumentViewModel : ObservableObject
     public SuggestionOptionsAsyncLoader SuggestionOptionsAsyncLoader { get; }
     public string Status { get => _status; private set => SetProperty(ref _status, value); }
     public string? PdfPath { get => _pdfPath; private set => SetProperty(ref _pdfPath, value); }
+    public int PdfPageCount => _viewer?.PageCount ?? 0;
     public double DomainAnnotationHorizontalOffset { get; private set; }
     public double DomainAnnotationVerticalOffset { get; private set; }
     public bool IsPdfAnnotationEditingEnabled { get; private set; }

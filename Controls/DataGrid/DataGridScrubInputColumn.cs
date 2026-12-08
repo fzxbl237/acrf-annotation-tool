@@ -3,6 +3,7 @@ using AcrfAnnotationTool.Controls;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
@@ -92,13 +93,21 @@ public class DataGridScrubInputColumn : DataGridBoundColumn
             }
         }
 
-        Dispatcher.UIThread.Post(input.FocusEditor, DispatcherPriority.Input);
         return input;
     }
 
+    internal override bool SupportsTextInput => true;
+
+    internal override TextBox? GetTextInputEditor(Control editingElement) => (editingElement as ScrubInput)?.Editor;
+
     public override object? PrepareCellForEdit(Control editingElement, RoutedEventArgs? editingEventArgs)
     {
-        return editingElement is ScrubInput input ? input.Value : null;
+        if (editingElement is not ScrubInput input)
+            return null;
+
+        if (editingEventArgs is not TextInputEventArgs)
+            Dispatcher.UIThread.Post(input.FocusEditor, DispatcherPriority.Input);
+        return input.Value;
     }
 
     public override void CancelCellEdit(Control editingElement, object? uneditedValue)
