@@ -4,7 +4,6 @@
     x:DataType="vm:AcrfDocumentViewModel"
     x:Name="EditorView"
     xmlns="https://github.com/avaloniaui"
-    xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
     xmlns:controls="using:AcrfAnnotationTool.Controls"
     xmlns:dock="using:Dock.Controls"
@@ -30,95 +29,43 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
                     <controls:ButtonGroup Label="文件操作">
                         <controls:ButtonGroupItem x:Name="OpenPdfButton" Label="aCRF 导入" DoneLabel="已导入"
-                                                  Icon="{antd-icons:AntDesignIconProvider Kind=FilePdfOutlined}" />
+                                                  Icon="{controls:ArcIcon {x:Static controls:ArcIcons.FileText}}" />
                         <controls:ButtonGroupItem x:Name="ImportSpecButton" Label="Spec 导入" DoneLabel="已导入"
-                                                  Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}" />
+                                                  Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Download}}" />
                         <controls:ButtonGroupItem x:Name="ExportSpecButton" Label="Spec 导出" DoneLabel="已导出"
-                                                  Icon="{antd-icons:AntDesignIconProvider Kind=ExportOutlined}" />
+                                                  Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Upload}}" />
                         <controls:ButtonGroupItem x:Name="SavePdfButton" Label="另存 PDF" DoneLabel="已保存"
-                                                  Icon="{antd-icons:AntDesignIconProvider Kind=SaveOutlined}" />
+                                                  Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Save}}" />
                         <controls:ButtonGroupItem x:Name="SavePdfFlattenButton" Label="另存 PDF 并 Flatten"
                                                   DoneLabel="已保存"
-                                                  Icon="{antd-icons:AntDesignIconProvider Kind=FileProtectOutlined}" />
+                                                  Icon="{controls:ArcIcon {x:Static controls:ArcIcons.FileCheck}}" />
                     </controls:ButtonGroup>
                     <controls:Popover
-                        Alignment="End"
+                        Alignment="Center"
+                        Closed="OnDomainAnnotationSettingsClosed"
                         IsModal="True"
                         Opened="OnDomainAnnotationSettingsOpened"
                         Placement="Bottom"
                         VerticalAlignment="Center"
                         x:Name="DomainAnnotationSettingsPopover">
+                        <controls:Popover.Styles>
+                            <Style Selector="controls|PopoverSurface">
+                                <Setter Property="BorderBrush" Value="#FFE2E5EA" />
+                                <Setter Property="CornerRadius" Value="18" />
+                                <Setter Property="MaxWidth" Value="700" />
+                                <Setter Property="Padding" Value="0" />
+                            </Style>
+                        </controls:Popover.Styles>
                         <controls:Popover.Trigger>
                             <atom:IconButton
-                                Icon="{antd-icons:AntDesignIconProvider Kind=SettingOutlined}"
+                                Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Settings}}"
                                 IconHeight="24"
                                 IconWidth="24"
                                 VerticalAlignment="Center"
-                                atom:ToolTip.Tip="设置 Domain annotation 位置"
+                                atom:ToolTip.Tip="设置"
                                 x:Name="DomainAnnotationSettingsButton" />
                         </controls:Popover.Trigger>
-                        <StackPanel Spacing="10" Width="280">
-                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="Domain annotation 设置" />
-                            <TextBlock
-                                Foreground="#FF64748B"
-                                Text="设置 Domain annotation 距离页面左上角的位置（像素）"
-                                TextWrapping="Wrap" />
-                            <Grid
-                                ColumnDefinitions="Auto,120"
-                                RowDefinitions="Auto,Auto"
-                                RowSpacing="8">
-                                <TextBlock
-                                    Grid.Row="0"
-                                    Text="水平方向："
-                                    VerticalAlignment="Center" />
-                                <atom:NumericUpDown
-                                    Grid.Column="1"
-                                    Grid.Row="0"
-                                    Increment="1"
-                                    Maximum="1000"
-                                    Minimum="0"
-                                    Value="8"
-                                    ValueChanged="OnDomainAnnotationSettingChanged"
-                                    Width="100"
-                                    x:Name="DomainAnnotationHorizontalOffsetInput" />
-                                <TextBlock
-                                    Grid.Row="1"
-                                    Text="垂直方向："
-                                    VerticalAlignment="Center" />
-                                <atom:NumericUpDown
-                                    Grid.Column="1"
-                                    Grid.Row="1"
-                                    Increment="1"
-                                    Maximum="1000"
-                                    Minimum="0"
-                                    Value="8"
-                                    ValueChanged="OnDomainAnnotationSettingChanged"
-                                    Width="100"
-                                    x:Name="DomainAnnotationVerticalOffsetInput" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="语言：" VerticalAlignment="Center" />
-                                <atom:ToggleSwitch
-                                    IsChecked="{Binding Language, Mode=OneWay}"
-                                    IsCheckedChanged="OnDomainAnnotationSettingChanged"
-                                    OffContent="en"
-                                    OnContent="zh"
-                                    VerticalAlignment="Center"
-                                    x:Name="LanguageToggleSwitch" />
-                            </StackPanel>
-                            <StackPanel Spacing="4">
-                                <atom:CheckBox
-                                    Content="允许编辑 PDF 注释（文本、大小和样式）"
-                                    IsChecked="False"
-                                    IsCheckedChanged="OnDomainAnnotationSettingChanged"
-                                    x:Name="PdfAnnotationEditingCheckBox" />
-                                <TextBlock
-                                    FontSize="12"
-                                    Foreground="#FF64748B"
-                                    Margin="24,0,0,0"
-                                    Text="关闭后仍可选择和拖动注释位置。" />
-                            </StackPanel>
-                        </StackPanel>
+                        <views:SettingsPageView x:Name="SettingsPage" />
                     </controls:Popover>
                     <Separator Margin="5,0" Width="1" />
                     <TextBlock
@@ -138,7 +85,7 @@
                     x:Name="ExtractCrfButtonShell">
                     <controls:ButtonGroupItem x:Name="ExtractCrfButton" Label="CRF 抽取"
                                               Click="OnExtractCrfButtonClick"
-                                              Icon="{antd-icons:AntDesignIconProvider Kind=HighlightOutlined}" />
+                                              Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Highlighter}}" />
                 </Border>
             </Grid>
         </Border>
@@ -170,6 +117,28 @@
             </dock:Dock>
         </Border>
 
+        <controls:GooeyMenu
+            Direction="Up"
+            Grid.Row="1"
+            HorizontalAlignment="Right"
+            ItemInvoked="OnGlobalMenuItemInvoked"
+            Label="全局操作"
+            LabelSide="Start"
+            Margin="0,0,28,28"
+            VerticalAlignment="Bottom"
+            x:Name="GlobalCommandMenu">
+            <controls:GooeyMenuItem
+                Glyph="{x:Static controls:ArcIcons.MoveVertical}"
+                Id="adjust-y"
+                Label="批量调整 Y"
+                Shortcut="Y" />
+            <controls:GooeyMenuItem
+                Glyph="{x:Static controls:ArcIcons.MoveHorizontal}"
+                Id="adjust-x"
+                Label="批量调整 X"
+                Shortcut="X" />
+        </controls:GooeyMenu>
+
         <atom:Dialog
             ButtonClicked="OnCrfExtractionDialogButtonClicked"
             DefaultStandardButton="Ok"
@@ -193,6 +162,62 @@
                     IsVisible="False"
                     TextWrapping="Wrap"
                     x:Name="CrfExtractionErrorText" />
+            </StackPanel>
+        </atom:Dialog>
+
+        <atom:Dialog
+            ButtonClicked="OnCoordinateDialogButtonClicked"
+            DefaultStandardButton="Ok"
+            HostMinWidth="320"
+            IsDragMovable="True"
+            IsModal="True"
+            StandardButtons="Cancel,Ok"
+            x:Name="CoordinateDialog">
+            <StackPanel Spacing="8">
+                <TextBlock Text="页面范围（含起止页）：" />
+                <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
+                    <controls:ScrubInput
+                        AutomationProperties.Name="起始页码"
+                        Grid.Column="0"
+                        Label="起"
+                        Maximum="1"
+                        Minimum="1"
+                        Precision="0"
+                        ResetValue="1"
+                        Step="1"
+                        Value="1"
+                        Width="120"
+                        x:Name="CoordinateStartPageInput" />
+                    <TextBlock Grid.Column="1" Text="至" VerticalAlignment="Center" />
+                    <controls:ScrubInput
+                        AutomationProperties.Name="结束页码"
+                        Grid.Column="2"
+                        Label="止"
+                        Maximum="1"
+                        Minimum="1"
+                        Precision="0"
+                        ResetValue="1"
+                        Step="1"
+                        Value="1"
+                        Width="120"
+                        x:Name="CoordinateEndPageInput" />
+                </Grid>
+                <TextBlock Text="请输入整数偏移量：" />
+                <controls:ScrubInput
+                    HorizontalAlignment="Left"
+                    Label="Δ"
+                    Maximum="100"
+                    Minimum="-100"
+                    Precision="0"
+                    ResetValue="0"
+                    Step="1"
+                    Value="0"
+                    Width="120"
+                    x:Name="CoordinateOffsetInput" />
+                <TextBlock
+                    Foreground="#FFB91C1C"
+                    IsVisible="False"
+                    x:Name="CoordinateErrorText" />
             </StackPanel>
         </atom:Dialog>
     </Grid>

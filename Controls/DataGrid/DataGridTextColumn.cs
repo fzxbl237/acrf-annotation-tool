@@ -1,4 +1,5 @@
-﻿﻿using LineEdit = AtomUI.Desktop.Controls.LineEdit;
+﻿﻿using AtomUI.Controls;
+using LineEdit = AtomUI.Desktop.Controls.LineEdit;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -29,6 +30,12 @@ public class DataGridTextColumn : DataGridBoundColumn
     public TextTrimming TextTrimming { get => GetValue(TextTrimmingProperty); set => SetValue(TextTrimmingProperty, value); }
 
     public DataGridTextColumn() { BindingTarget = TextBox.TextProperty; }
+
+    internal override FontWeight GetCellFontWeight() => FontWeight;
+    internal override double GetCellFontSize() => FontSize;
+    internal override IBrush GetCellForeground() => Foreground ?? DataGridColumn.DefaultCellTextForeground;
+    internal override TextTrimming GetCellTextTrimming() => TextTrimming;
+    internal override bool ShowCellToolTip => ShowToolTip;
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
@@ -77,6 +84,7 @@ public class DataGridTextColumn : DataGridBoundColumn
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             Margin = new Thickness(0),
+            StyleVariant = InputControlStyleVariant.Borderless,
         };
     }
 

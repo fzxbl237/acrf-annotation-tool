@@ -47,6 +47,24 @@ public partial class PdfViewer : UserControl, IDisposable
     private bool _isAnnotationEditingEnabled;
     private bool _disposed;
 
+    public static readonly AttachedProperty<bool> AreSelectionAnimationsEnabledProperty =
+        AvaloniaProperty.RegisterAttached<PdfViewer, Control, bool>(nameof(AreSelectionAnimationsEnabled), inherits: true);
+
+    public bool AreSelectionAnimationsEnabled
+    {
+        get => GetValue(AreSelectionAnimationsEnabledProperty);
+        set => SetValue(AreSelectionAnimationsEnabledProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == AreSelectionAnimationsEnabledProperty && !AreSelectionAnimationsEnabled)
+            foreach (var slot in _pageSlots)
+                if (slot.AnnotationLayer is { } layer)
+                    AnnotationAdornerService.FinishHighlightAnimations(layer);
+    }
+
     public PdfViewer()
     {
         InitializeComponent();
@@ -350,8 +368,9 @@ public partial class PdfViewer : UserControl, IDisposable
 
     private static void RelayoutDomainAnnotations(PdfPageSlot slot, double pageHeightPoints, double scale)
     {
-        var x = slot.DomainAnnotationHorizontalOffset / scale;
-        var top = slot.DomainAnnotationVerticalOffset / scale;
+        var x = slot.DomainAnnotationHorizontalOffset / BaseDisplayScale;
+        var top = slot.DomainAnnotationVerticalOffset / BaseDisplayScale;
+        const double domainGapPoints = 4.0 / BaseDisplayScale;
         for (var i = 0; i < slot.DomainAnnotationModels.Count; i++)
         {
             var model = slot.DomainAnnotationModels[i];
@@ -359,7 +378,7 @@ public partial class PdfViewer : UserControl, IDisposable
             model.PdfY = pageHeightPoints - top - model.Height;
             if (i < slot.DomainAnnotations.Count)
                 slot.DomainAnnotations[i].ApplyLayoutFromPdf(pageHeightPoints, scale);
-            x += model.Width + 4 / scale;
+            x += model.Width + domainGapPoints;
         }
     }
 
@@ -732,6 +751,7 @@ public partial class PdfViewer : UserControl, IDisposable
     }
 
     private void SyncAllAnnotationModelsFromUi() { foreach (var s in _pageSlots) if (s.AnnotationLayer is { } layer) foreach (var c in layer.Children.OfType<FreeTextAnnotationControl>().ToList()) CommitAnnotationFromControl(c); }
+    private void SyncEditingAnnotationModelsFromUi() { foreach (var s in _pageSlots) if (s.AnnotationLayer is { } layer) foreach (var c in layer.Children.OfType<FreeTextAnnotationControl>().ToList()) if (c.IsInEditMode) CommitAnnotationFromControl(c); }
 
     private void RebuildAnnotationIndex()
     {

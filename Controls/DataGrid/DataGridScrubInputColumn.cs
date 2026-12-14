@@ -33,6 +33,8 @@ public class DataGridScrubInputColumn : DataGridBoundColumn
     public int? Precision { get => GetValue(PrecisionProperty); set => SetValue(PrecisionProperty, value); }
     public string? Unit { get => GetValue(UnitProperty); set => SetValue(UnitProperty, value); }
 
+    internal override bool UseTabularNumbers => true;
+
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
         var textBlock = new TextBlock

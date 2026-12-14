@@ -148,7 +148,7 @@ public partial class PdfViewer
 
         StopViewerScrollMotion();
         StopPdfTextDrag();
-        SyncAllAnnotationModelsFromUi();
+        SyncEditingAnnotationModelsFromUi();
         MainScrollViewer.UpdateLayout();
         var point = anchorPoint ?? new Point(MainScrollViewer.Viewport.Width / 2, MainScrollViewer.Viewport.Height / 2);
         if (!TryGetPdfTextPoint(point, true, out var page, out var pagePoint)) return;

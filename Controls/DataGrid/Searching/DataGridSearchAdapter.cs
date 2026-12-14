@@ -107,6 +107,9 @@ public class DataGridSearchAdapter : IDisposable
 
     private static string? GetText(ColInfo col, object item)
     {
+        if (col.Column.ValueGetter is { } getter)
+            return getter(item)?.ToString();
+
         if (col.BindingPath == null) return null;
         var parts = col.BindingParts!;
         object? current = item;

@@ -3,8 +3,8 @@
     x:CompileBindings="True"
     x:DataType="vm:MainWindowViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:controls="using:AcrfAnnotationTool.Controls"
     xmlns:views="using:AcrfAnnotationTool.Views"
     xmlns:vm="using:AcrfAnnotationTool.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -66,14 +66,14 @@
                     <atom:Button
                         ButtonType="Text"
                         Command="{Binding CheckForUpdatesCommand}"
-                        Icon="{antd-icons:AntDesignIconProvider Kind=SyncOutlined}"
+                        Icon="{controls:ArcIcon {x:Static controls:ArcIcons.RefreshCw}}"
                         IsVisible="{Binding !IsDownloadingUpdate}"
                         SizeType="Small"
                         VerticalAlignment="Center"
                         atom:ToolTip.Tip="检查更新" />
                     <atom:HyperLinkButton
                         Height="30"
-                        Icon="{antd-icons:AntDesignIconProvider Kind=GithubOutlined}"
+                        Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Github}}"
                         IconHeight="16"
                         IconWidth="16"
                         NavigateUri="https://github.com/fzxbl237/acrf-annotation-tool/releases"

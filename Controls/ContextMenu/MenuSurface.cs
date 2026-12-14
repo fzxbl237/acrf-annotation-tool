@@ -74,7 +74,7 @@ public class MenuSurface : HeaderedItemsControl
     public static readonly StyledProperty<IInputElement?> FocusReturnTargetProperty =
         AvaloniaProperty.Register<MenuSurface, IInputElement?>(nameof(FocusReturnTarget));
 
-    /// <summary>Closes on any scroll or window resize instead of following the anchor (Arc context menu).</summary>
+    /// <summary>Closes when the anchor's scroll viewport moves or its window resizes.</summary>
     public static readonly StyledProperty<bool> ClosesOnViewportChangeProperty =
         AvaloniaProperty.Register<MenuSurface, bool>(nameof(ClosesOnViewportChange));
 
@@ -621,11 +621,15 @@ public class MenuSurface : HeaderedItemsControl
 
     private void OnViewportScrolled(object? sender, ScrollChangedEventArgs e)
     {
-        if (e.OffsetDelta == default || IsInside(e.Source))
+        if (e.OffsetDelta == default || PlacementTarget is not { } target || e.Source is not ScrollViewer scrollViewer)
         {
             return;
         }
-        Close(returnFocus: false);
+        // Selecting a grid row can scroll the PDF in a separate pane without moving this anchor.
+        if (ReferenceEquals(scrollViewer, target) || scrollViewer.IsVisualAncestorOf(target))
+        {
+            Close(returnFocus: false);
+        }
     }
 
     private void OnViewportResized(object? sender, SizeChangedEventArgs e) => Close(returnFocus: false);

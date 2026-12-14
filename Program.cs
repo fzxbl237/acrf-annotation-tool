@@ -3,6 +3,9 @@ using Avalonia.Media;
 using Avalonia.Media.Fonts;
 using AtomUI;
 using AtomUI.Desktop.Controls;
+using AtomUI.Desktop.Controls.Themes.AntDesign;
+using AtomUI.DesignLanguages.AntDesign;
+using AtomUI.Fonts.AlibabaSans;
 using AtomUI.Localization;
 using AtomUI.Theme;
 using AcrfAnnotationTool.Services.Updates;
@@ -44,12 +47,13 @@ internal static class Program
     {
         return AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .WithFontAlibabaSans()
             .UseAtomUI(builder =>
             {
                 builder.UseLanguages(LanguageTags.ZhCN, [LanguageTags.En, LanguageTags.ZhCN]);
-                builder.WithInitialTheme(IThemeManager.DEFAULT_THEME_ID);
-                builder.UseAlibabaSansFont();
                 builder.UseDesktopControls();
+                builder.UseAntDesign(language => language.AddDesktopControls());
+                builder.WithInitialTheme(ThemeSelection.Of<AntDesignLanguage>().WithTheme(AntDesignThemes.DaybreakBlue));
             })
             .WithInterFont()
             .LogToTrace();

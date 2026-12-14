@@ -79,10 +79,8 @@ public class ButtonGroupItem : Button
     private (Control?, object?) _phaseKey;
     private TextBlock? _phaseLabel;
     private TextBlock? _phaseValue;
-    private readonly Control _doneIcon = new AtomUI.Icons.AntDesign.CheckOutlined
+    private readonly Control _doneIcon = new ArcIcon(ArcIcons.Check, 16)
     {
-        Width = 16,
-        Height = 16,
         Foreground = Brush.Parse("#2E7D32")
     };
     private ButtonGroup? _group;

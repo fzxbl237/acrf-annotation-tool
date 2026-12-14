@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -14,10 +13,9 @@ namespace PatChes.Controls.DataGrid;
 /// Base class for DataGrid columns. Defines common properties and editing lifecycle methods.
 /// Follows the ProDataGrid DataGridColumn pattern with GenerateElement/GenerateEditingElement split.
 /// </summary>
-public abstract class DataGridColumn : AvaloniaObject
+public abstract class DataGridColumn : StyledElement
 {
-    internal static readonly IBrush DefaultCellTextForeground =
-        new SolidColorBrush(Color.Parse("#181D1F"));
+    internal static readonly IBrush DefaultCellTextForeground = DataGridBrushes.Text;
 
     public static readonly StyledProperty<string?> HeaderProperty =
         AvaloniaProperty.Register<DataGridColumn, string?>(nameof(Header));
@@ -27,6 +25,12 @@ public abstract class DataGridColumn : AvaloniaObject
         AvaloniaProperty.Register<DataGridColumn, double>(nameof(MinWidth), 20);
     public static readonly StyledProperty<double> MaxWidthProperty =
         AvaloniaProperty.Register<DataGridColumn, double>(nameof(MaxWidth), 65536);
+    /// <summary>
+    /// Minimum width required by fixed header decorations (such as the filter icon) so narrow columns
+    /// never squeeze decorations onto adjacent columns.
+    /// </summary>
+    public static readonly StyledProperty<double> MinimumHeaderWidthProperty =
+        AvaloniaProperty.Register<DataGridColumn, double>(nameof(MinimumHeaderWidth));
     public static readonly StyledProperty<bool> IsReadOnlyProperty =
         AvaloniaProperty.Register<DataGridColumn, bool>(nameof(IsReadOnly));
     public static readonly StyledProperty<bool> IsFrozenProperty =
@@ -43,8 +47,10 @@ public abstract class DataGridColumn : AvaloniaObject
     public string? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public GridLength Width { get => GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
     internal double ActualWidth { get; private set; } = 120;
-    internal void SetActualWidth(double width) => ActualWidth = Math.Clamp(width, MinWidth, MaxWidth);
+    internal void SetActualWidth(double width) => ActualWidth = Math.Clamp(width, GetLayoutMinWidth(), MaxWidth);
     public double MinWidth { get => GetValue(MinWidthProperty); set => SetValue(MinWidthProperty, value); }
+    public double MinimumHeaderWidth { get => GetValue(MinimumHeaderWidthProperty); set => SetValue(MinimumHeaderWidthProperty, value); }
+    internal double GetLayoutMinWidth() => Math.Max(MinWidth, MinimumHeaderWidth);
     public double MaxWidth { get => GetValue(MaxWidthProperty); set => SetValue(MaxWidthProperty, value); }
     public bool IsReadOnly { get => GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
     public bool IsFrozen { get => GetValue(IsFrozenProperty); set => SetValue(IsFrozenProperty, value); }
@@ -55,8 +61,26 @@ public abstract class DataGridColumn : AvaloniaObject
     public DataGrid? DataGridOwner { get; internal set; }
     public int Index { get; internal set; } = -1;
 
+    /// <summary>
+    /// Optional AOT-safe fast value reader that bypasses Avalonia BindingProbe.
+    /// Used by cell rendering, filtering, searching, and clipboard copy when provided.
+    /// </summary>
+    public Func<object, object?>? ValueGetter { get; set; }
+
+    /// <summary>
+    /// Optional AOT-safe fast value writer for programmatic or custom column updates.
+    /// </summary>
+    public Action<object, object?>? ValueSetter { get; set; }
+
+    /// <summary>
+    /// Enables OpenType tabular figures (<c>tnum</c>) so digits maintain fixed advance width while scrolling.
+    /// Numeric and scrub-input columns enable this automatically.
+    /// </summary>
+    public bool IsTabularNumbers { get; set; }
+
     public bool IsFilterable { get; set; } = true;
     public bool IsFiltered => _activeFilterValues != null && _activeFilterValues.Count > 0;
+    internal IReadOnlySet<string>? ActiveFilterValues => _activeFilterValues;
     private HashSet<string>? _activeFilterValues;
 
     public void SetFilter(HashSet<string> values)
@@ -70,14 +94,16 @@ public abstract class DataGridColumn : AvaloniaObject
         if (_activeFilterValues == null)
             return;
 
-        _activeFilterValues = null;
+        ResetFilterSilent();
         DataGridOwner?.OnFilterChanged(this);
     }
 
-    internal void ClearFilterSilent()
+    internal void ResetFilterSilent()
     {
         _activeFilterValues = null;
     }
+
+    internal void ClearFilterSilent() => ResetFilterSilent();
 
     public bool PassesFilter(object? dataItem)
     {
@@ -89,6 +115,9 @@ public abstract class DataGridColumn : AvaloniaObject
     internal string GetFilterValue(object? dataItem)
     {
         if (dataItem == null) return "";
+
+        if (ValueGetter is { } getter)
+            return getter(dataItem)?.ToString() ?? "";
 
         if (this is DataGridBoundColumn bound && !string.IsNullOrEmpty(bound.BindingPath))
         {
@@ -112,17 +141,58 @@ public abstract class DataGridColumn : AvaloniaObject
     public abstract Control GenerateElement(DataGridCell cell, object? dataItem);
 
     /// <summary>
+    /// Whether this column requires a hosted Avalonia control in display mode (placed in <see cref="DataGridTemplateLayer"/>)
+    /// rather than self-drawn rendering in <see cref="DataGridCellsLayer"/>.
+    /// </summary>
+    internal virtual bool UsesHostedDisplay => CellTemplate != null;
+
+    internal virtual bool TryUpdateHostedElement(Control element, object? dataItem)
+    {
+        if (dataItem == null)
+            return false;
+
+        element.DataContext = dataItem;
+        return true;
+    }
+
+    internal virtual DataGridCellIconKind GetCellTrailingIcon(object? dataItem) => DataGridCellIconKind.None;
+
+    internal virtual double GetCellLeftPadding() => 4d;
+
+    internal virtual double GetCellFontSize() => 13d;
+
+    internal virtual FontWeight GetCellFontWeight() => FontWeight.Normal;
+
+    internal virtual IBrush GetCellForeground() => DefaultCellTextForeground;
+
+    internal virtual TextTrimming GetCellTextTrimming() => TextTrimming.WordEllipsis;
+
+    internal virtual bool UseTabularNumbers => false;
+
+    internal bool EffectiveTabularNumbers => UseTabularNumbers || IsTabularNumbers;
+
+    internal virtual bool ShowCellToolTip => false;
+
+    internal virtual bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem) => false;
+
+    internal virtual bool CanEditItem(object? dataItem) => !IsReadOnly && dataItem != null;
+
+    internal virtual bool ShouldBeginEditOnSingleClick(DataGridCell cell, PointerPressedEventArgs e) => false;
+
+    internal virtual bool ShouldBeginEditOnSingleClick(object? dataItem, double localX, double cellWidth) => false;
+
+    // Selection-only editors (such as check boxes and combo boxes) don't start on text input.
+    internal virtual bool SupportsTextInput => false;
+
+    internal virtual TextBox? GetTextInputEditor(Control editingElement) => null;
+
+    /// <summary>
     /// Generates the editable element for a cell. Called when entering edit mode.
     /// </summary>
     public virtual Control? GenerateEditingElement(DataGridCell cell, object? dataItem)
     {
         return null;
     }
-
-    // Selection-only editors (such as check boxes and combo boxes) don't start on text input.
-    internal virtual bool SupportsTextInput => false;
-
-    internal virtual TextBox? GetTextInputEditor(Control editingElement) => null;
 
     /// <summary>
     /// Called when the cell enters editing mode. Returns the unedited value for undo support.
@@ -154,19 +224,29 @@ public abstract class DataGridColumn : AvaloniaObject
     internal double GetEffectiveWidth()
     {
         if (!IsVisible) return 0;
-        return Width.IsStar ? ActualWidth : Math.Clamp(Width.Value, MinWidth, MaxWidth);
+        double minWidth = GetLayoutMinWidth();
+        return Width.IsStar
+            ? Math.Max(ActualWidth, minWidth)
+            : Math.Clamp(Width.Value, minWidth, MaxWidth);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WidthProperty || change.Property == MinWidthProperty || change.Property == MaxWidthProperty)
+        if (change.Property == WidthProperty ||
+            change.Property == MinWidthProperty ||
+            change.Property == MaxWidthProperty ||
+            change.Property == MinimumHeaderWidthProperty)
         {
             DataGridOwner?.OnColumnWidthChanged(this);
         }
         else if (change.Property == IsVisibleProperty)
         {
             DataGridOwner?.OnColumnVisibilityChanged(this);
+        }
+        else if (change.Property == HeaderProperty)
+        {
+            DataGridOwner?.OnColumnHeaderChanged(this);
         }
     }
 }

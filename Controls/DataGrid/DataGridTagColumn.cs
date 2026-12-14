@@ -1,4 +1,5 @@
-﻿using AtomTag = AtomUI.Desktop.Controls.Tag;
+﻿using System.Globalization;
+using AtomTag = AtomUI.Desktop.Controls.Tag;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -30,6 +31,14 @@ public class DataGridTagColumn : DataGridBoundColumn
     public DataGridTagColumn()
     {
         IsReadOnly = true;
+    }
+
+    internal string? ResolveTagColorKey(object? value)
+    {
+        if (ColorConverter != null)
+            return ColorConverter.Convert(value, typeof(string), ColorConverterParameter, CultureInfo.CurrentCulture)?.ToString();
+
+        return value?.ToString();
     }
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)

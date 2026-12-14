@@ -3,6 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace AcrfAnnotationTool.Services;
 
+public enum DomainColorGroupingMode
+{
+    ByPage = 0,
+    ByFormName = 1
+}
+
 public sealed record ApplicationSettings(
     double DomainAnnotationHorizontalOffset,
     double DomainAnnotationVerticalOffset,
@@ -10,7 +16,9 @@ public sealed record ApplicationSettings(
     bool Language = false,
     Dock.Controls.DockLayoutState? PanelDock = null,
     Dock.Controls.DockLayoutState? PdfDock = null,
-    string? GitHubToken = null);
+    string? GitHubToken = null,
+    bool AreSelectionAnimationsEnabled = false,
+    DomainColorGroupingMode DomainColorGroupingMode = DomainColorGroupingMode.ByPage);
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(ApplicationSettings))]
@@ -46,6 +54,9 @@ public static class ApplicationSettingsStore
             {
                 return CreateDefault();
             }
+
+            if (!Enum.IsDefined(settings.DomainColorGroupingMode))
+                settings = settings with { DomainColorGroupingMode = DomainColorGroupingMode.ByPage };
 
             return settings;
         }

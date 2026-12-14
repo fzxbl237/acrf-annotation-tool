@@ -1,5 +1,4 @@
 using System.Windows.Input;
-using AtomUI.Icons.AntDesign;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -391,8 +390,8 @@ public class MenuEntry : TemplatedControl
         var check = IsChecked && (toggles || icon is null);
         IconGeometry = null;
         IconContent = icon ?? (check && ToggleType != MenuEntryToggleType.Radio
-            ? new CheckOutlined { Width = 16, Height = 16 }
-            : context && !IsChecked && !toggles ? new EllipsisOutlined { Width = 16, Height = 16 } : null);
+            ? new ArcIcon(ArcIcons.Check, 16)
+            : context && !IsChecked && !toggles ? new ArcIcon(ArcIcons.Ellipsis, 16) : null);
         ShowsRadioDot = icon is null && IsChecked && ToggleType == MenuEntryToggleType.Radio;
         ShowsTrailingCheck = icon is not null && IsChecked && toggles;
         HasIconSlot = icon is not null || toggles || IsChecked || context;

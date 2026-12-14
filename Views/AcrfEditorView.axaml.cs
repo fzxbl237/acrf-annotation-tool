@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using AcrfAnnotationTool.Controls;
+using AcrfAnnotationTool.Models;
 using AcrfAnnotationTool.ViewModels.Documents;
 using AcrfAnnotationTool.Services;
 using AcrfAnnotationTool.Services.Crf;
@@ -19,12 +21,19 @@ public partial class AcrfEditorView : UserControl
         "Rave",
         "VieDoc",
         "Aurora Prime",
-        "Taimei"
+        "Taimei",
+        "Clinflash"
     ];
+
+    private enum CoordinateOperation
+    {
+        AdjustX,
+        AdjustY
+    }
 
     private TopLevel? _shortcutRoot;
     private bool _crfExtractionRunning;
-    private bool _updatingDomainAnnotationSettings;
+    private CoordinateOperation _pendingCoordinateOperation;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -42,6 +51,9 @@ public partial class AcrfEditorView : UserControl
 
     private void OnDocumentHistoryKeyDown(object? sender, KeyEventArgs e)
     {
+        if (DomainAnnotationSettingsPopover.IsOpen)
+            return;
+
         if (e.Handled || !IsVisible || !IsEffectivelyEnabled ||
             !e.KeyModifiers.HasFlag(KeyModifiers.Control) ||
             (e.KeyModifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) != 0 ||
@@ -68,9 +80,7 @@ public partial class AcrfEditorView : UserControl
 
     public AcrfEditorView()
     {
-        _updatingDomainAnnotationSettings = true;
         InitializeComponent();
-        _updatingDomainAnnotationSettings = false;
         CrfExtractionTypeComboBox.ItemsSource = CrfDatabaseTypeNames;
         CrfExtractionTypeComboBox.SelectedIndex = 0;
         PdfDock.DockHost = PanelDock;
@@ -163,39 +173,146 @@ public partial class AcrfEditorView : UserControl
 
     private void OnDomainAnnotationSettingsOpened(object? sender, EventArgs e)
     {
+        SettingsPage.OnPopoverOpened();
+    }
+
+    private void OnDomainAnnotationSettingsClosed(object? sender, EventArgs e)
+    {
+        SettingsPage.CommitPendingEdits();
+    }
+
+    private void OnGlobalMenuItemInvoked(object? sender, GooeyMenuItemInvokedEventArgs e)
+    {
+        switch (e.Item.Id)
+        {
+            case "adjust-x":
+                OpenCoordinateDialog(GlobalCommandMenu, CoordinateOperation.AdjustX);
+                break;
+            case "adjust-y":
+                OpenCoordinateDialog(GlobalCommandMenu, CoordinateOperation.AdjustY);
+                break;
+        }
+    }
+
+    private void OpenCoordinateDialog(Control anchor, CoordinateOperation operation)
+    {
         if (DataContext is not AcrfDocumentViewModel viewModel)
             return;
 
-        _updatingDomainAnnotationSettings = true;
+        var pageCount = GetCoordinatePageCount(viewModel);
+        CoordinateStartPageInput.Maximum = pageCount;
+        CoordinateEndPageInput.Maximum = pageCount;
+        CoordinateStartPageInput.Value = 1;
+        CoordinateEndPageInput.Value = pageCount;
+        CoordinateEndPageInput.ResetValue = pageCount;
+        _pendingCoordinateOperation = operation;
+        CoordinateDialog.Title = GetCoordinateOperationTitle(operation);
+        CoordinateOffsetInput.Value = 0;
+        CoordinateErrorText.IsVisible = false;
+        CoordinateDialog.PlacementTarget = anchor;
+        CoordinateDialog.IsOpen = true;
+    }
+
+    private void OnCoordinateDialogButtonClicked(object? sender, AtomDialogButtonClickedEventArgs e)
+    {
+        if (sender is not AtomDialog dialog)
+            return;
+
+        if (e.SourceButton.Role != AtomDialogButtonRole.AcceptRole)
+        {
+            dialog.IsOpen = false;
+            return;
+        }
+
+        CoordinateStartPageInput.CommitPendingEdit();
+        CoordinateEndPageInput.CommitPendingEdit();
+        CoordinateOffsetInput.CommitPendingEdit();
+
+        if (!double.IsFinite(CoordinateOffsetInput.Value))
+        {
+            CoordinateErrorText.Text = "请输入偏移量。";
+            CoordinateErrorText.IsVisible = true;
+            return;
+        }
+
+        int offset;
         try
         {
-            DomainAnnotationHorizontalOffsetInput.Value = (decimal)viewModel.DomainAnnotationHorizontalOffset;
-            DomainAnnotationVerticalOffsetInput.Value = (decimal)viewModel.DomainAnnotationVerticalOffset;
-            PdfAnnotationEditingCheckBox.IsChecked = viewModel.IsPdfAnnotationEditingEnabled;
-            LanguageToggleSwitch.IsChecked = viewModel.Language;
+            offset = checked((int)Math.Round(CoordinateOffsetInput.Value, MidpointRounding.AwayFromZero));
         }
-        finally
+        catch (OverflowException)
         {
-            _updatingDomainAnnotationSettings = false;
+            CoordinateErrorText.Text = "偏移量超出整数范围。";
+            CoordinateErrorText.IsVisible = true;
+            return;
         }
+
+        if (DataContext is not AcrfDocumentViewModel viewModel)
+            return;
+
+        var startPageValue = CoordinateStartPageInput.Value;
+        var endPageValue = CoordinateEndPageInput.Value;
+        var pageCount = GetCoordinatePageCount(viewModel);
+        if (!double.IsFinite(startPageValue) || !double.IsFinite(endPageValue) ||
+            startPageValue != Math.Truncate(startPageValue) || endPageValue != Math.Truncate(endPageValue) ||
+            startPageValue < 1 || endPageValue > pageCount || startPageValue > endPageValue)
+        {
+            CoordinateErrorText.Text = $"请输入 1 至 {pageCount} 之间的整数页码，且起始页不能大于结束页。";
+            CoordinateErrorText.IsVisible = true;
+            return;
+        }
+
+        var startPage = (int)startPageValue;
+        var endPage = (int)endPageValue;
+
+        var updates = new List<(Annotation Annotation, int X, int Y)>();
+        try
+        {
+            foreach (var annotation in viewModel.Annotations)
+            {
+                if (annotation.PageNum < startPage || annotation.PageNum > endPage)
+                    continue;
+
+                var x = annotation.X;
+                var y = annotation.Y;
+                switch (_pendingCoordinateOperation)
+                {
+                    case CoordinateOperation.AdjustX:
+                        x = checked(x + offset);
+                        break;
+                    case CoordinateOperation.AdjustY:
+                        y = checked(y + offset);
+                        break;
+                }
+
+                updates.Add((annotation, x, y));
+            }
+        }
+        catch (OverflowException)
+        {
+            CoordinateErrorText.Text = "坐标更新会超出整数范围，未修改任何观测。";
+            CoordinateErrorText.IsVisible = true;
+            return;
+        }
+
+        foreach (var update in updates)
+        {
+            update.Annotation.X = update.X;
+            update.Annotation.Y = update.Y;
+        }
+
+        dialog.IsOpen = false;
     }
 
-    private void OnDomainAnnotationSettingChanged(object? sender, RoutedEventArgs e)
+    private static int GetCoordinatePageCount(AcrfDocumentViewModel viewModel) =>
+        viewModel.PdfPageCount > 0
+            ? viewModel.PdfPageCount
+            : Math.Max(1, viewModel.Annotations.Select(annotation => annotation.PageNum).DefaultIfEmpty(1).Max());
+
+    private static string GetCoordinateOperationTitle(CoordinateOperation operation) => operation switch
     {
-        if (_updatingDomainAnnotationSettings || DataContext is not AcrfDocumentViewModel viewModel)
-            return;
-
-        var horizontalValue = DomainAnnotationHorizontalOffsetInput.Value;
-        var verticalValue = DomainAnnotationVerticalOffsetInput.Value;
-        // An emptied offset input keeps the last applied value; the other settings still apply.
-        if ((sender == DomainAnnotationHorizontalOffsetInput && horizontalValue is null) ||
-            (sender == DomainAnnotationVerticalOffsetInput && verticalValue is null))
-            return;
-
-        viewModel.ApplyDomainAnnotationSettings(
-            (double)(horizontalValue ?? (decimal)viewModel.DomainAnnotationHorizontalOffset),
-            (double)(verticalValue ?? (decimal)viewModel.DomainAnnotationVerticalOffset),
-            PdfAnnotationEditingCheckBox.IsChecked == true,
-            LanguageToggleSwitch.IsChecked == true);
-    }
+        CoordinateOperation.AdjustX => "批量调整 X",
+        CoordinateOperation.AdjustY => "批量调整 Y",
+        _ => "批量坐标调整"
+    };
 }

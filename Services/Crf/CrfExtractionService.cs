@@ -1,6 +1,8 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.DocumentLayoutAnalysis;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.PageSegmenter;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.ReadingOrderDetector;
@@ -13,7 +15,8 @@ public enum CrfDatabaseType
     Rave,
     VieDoc,
     AuroraPrime,
-    Taimei
+    Taimei,
+    Clinflash
 }
 
 public sealed class CrfExtractedAnnotation
@@ -44,6 +47,7 @@ public static class CrfExtractionService
             CrfDatabaseType.VieDoc => VieDocExtract(crfPath, cancellationToken),
             CrfDatabaseType.AuroraPrime => AuroraPrimeExtract(crfPath, cancellationToken),
             CrfDatabaseType.Taimei => TaimeiExtract(crfPath, cancellationToken),
+            CrfDatabaseType.Clinflash => ClinflashExtract(crfPath, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(databaseType), databaseType, null)
         };
     }
@@ -821,6 +825,429 @@ public static class CrfExtractionService
         if (run == 1)
             chars.Add('_');
         return new string(chars.ToArray()).Trim();
+    }
+
+    // ---- Clinflash -----------------------------------------------------------------------
+    // Clinflash eCRF pages share a fixed template: a banner row, a gray title bar carrying the
+    // form name, then bordered "question bands" that split into a left label column and a right
+    // value column (radio ○ / checkbox □ options, or underlined placeholders). Some bands are
+    // code-list definitions ("Name(...):1-A, 2-B") and one page is a repeated grid table.
+
+    private static List<CrfExtractedAnnotation> ClinflashExtract(string crfPath, CancellationToken cancellationToken)
+    {
+        List<CrfExtractedAnnotation> res = [];
+        using var document = PdfDocument.Open(crfPath);
+        foreach (var page in document.GetPages())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var pageWidth = page.Width;
+            const double footerY = 34;
+
+            // The gray form-title bar is the only wide filled rectangle on the page.
+            PdfRectangle? titleBar = null;
+            var bandRects = new List<PdfRectangle>();
+            var cellRects = new List<PdfRectangle>();
+            foreach (var path in page.Paths)
+            {
+                if (path.GetBoundingRectangle() is not { } b) continue;
+                if (b.Width >= pageWidth * 0.8)
+                {
+                    if (path.IsFilled && b.Height is >= 10 and <= 45)
+                    {
+                        if (titleBar is null || b.Width > titleBar.Value.Width) titleBar = b;
+                    }
+                    else if (!path.IsFilled && b.Height > 1 && b.Bottom > footerY)
+                    {
+                        bandRects.Add(b);
+                    }
+                    continue;
+                }
+                if (b.Width >= 6 && b.Height >= 4)
+                    cellRects.Add(b);
+            }
+
+            if (titleBar is null) continue; // cover / table-of-contents pages have no title bar
+            var bar = titleBar.Value;
+
+            var words = NearestNeighbourWordExtractor.Instance
+                .GetWords(page.Letters.Where(letter => !IsClinflashRequiredMarker(letter)).ToList())
+                .Where(w => !string.IsNullOrWhiteSpace(w.Text))
+                .Select(w => new ClinWord(w.Text, w.BoundingBox.Left, w.BoundingBox.Right, w.BoundingBox.Top, w.BoundingBox.Bottom))
+                .Where(w => w.Bottom > footerY)
+                .ToList();
+            if (words.Count == 0) continue;
+
+            var titleWords = words.Where(w => w.Top <= bar.Top + 0.6 && w.Bottom >= bar.Bottom - 0.6).ToList();
+            var formName = JoinClinflashLines(titleWords);
+            res.Add(new CrfExtractedAnnotation
+            {
+                PageNum = page.Number,
+                Type = "Header",
+                Text = formName,
+                FormName = formName,
+                X = titleWords.Count > 0 ? (int)titleWords.Max(w => w.Right) : (int)bar.Right,
+                Y = titleWords.Count > 0 ? (int)titleWords.Max(w => w.Top) : (int)bar.Top
+            });
+
+            var content = words.Where(w => w.Top <= bar.Bottom + 0.6).ToList();
+            var rightThreshold = pageWidth * 0.5;
+            var firstRight = content.Where(w => w.Left >= rightThreshold).Select(w => w.Left).DefaultIfEmpty(rightThreshold).Min();
+            var splitX = firstRight - 3;
+
+            var bands = bandRects
+                .Where(b => b.Top <= bar.Bottom + 0.6)
+                .Where(b => !(Math.Abs(b.Top - bar.Top) < 1 && Math.Abs(b.Bottom - bar.Bottom) < 1))
+                .GroupBy(b => ((int)Math.Round(b.Top), (int)Math.Round(b.Bottom)))
+                .Select(g => g.First())
+                .OrderByDescending(b => b.Top)
+                .ToList();
+
+            foreach (var band in bands)
+            {
+                var bandWords = words.Where(w => ClinflashInBand(w, band)).ToList();
+                if (bandWords.Count == 0) continue;
+
+                var bandCells = cellRects
+                    .Where(c => { var mid = (c.Top + c.Bottom) / 2; return mid >= band.Bottom - 1 && mid <= band.Top + 1; })
+                    .GroupBy(c => ((int)Math.Round(c.Left), (int)Math.Round(c.Right), (int)Math.Round(c.Top), (int)Math.Round(c.Bottom)))
+                    .Select(g => g.First())
+                    .ToList();
+
+                if (bandCells.GroupBy(c => (int)Math.Round(c.Top)).Any(g => g.Count() >= 3))
+                {
+                    AppendClinflashTable(res, page.Number, formName, bandCells, bandWords);
+                    continue;
+                }
+
+                // Logline tables share one outer border but are made of stacked label/value rows,
+                // so a band with several internal cell rows is a table, not one question.
+                var cellRows = bandCells
+                    .GroupBy(c => ((int)Math.Round(c.Top), (int)Math.Round(c.Bottom)))
+                    .Select(g => g.OrderBy(c => c.Left).ToList())
+                    .OrderByDescending(g => g[0].Top)
+                    .ToList();
+                if (cellRows.Count >= 2)
+                {
+                    AppendClinflashCellRows(res, page.Number, formName, cellRows, bandWords, splitX);
+                    continue;
+                }
+
+                var fullText = JoinClinflashLines(bandWords);
+                if (IsClinflashCodeList(fullText))
+                {
+                    // A code list wraps across physical lines; only a line containing "...):..." opens a
+                    // new list, so continuation lines are appended to the list in progress.
+                    CrfExtractedAnnotation? current = null;
+                    foreach (var line in GroupClinflashLines(bandWords))
+                    {
+                        var text = JoinClinflashLine(line);
+                        if (text.Length == 0) continue;
+                        if (current is not null && !IsClinflashCodeListStart(text))
+                        {
+                            current.Text = current.Text!.EndsWith('-')
+                                ? current.Text + text
+                                : current.Text + " " + text;
+                            current.X = Math.Max(current.X, (int)line.Max(w => w.Right));
+                            current.Y = Math.Max(current.Y, (int)line.Max(w => w.Top));
+                            continue;
+                        }
+
+                        current = new CrfExtractedAnnotation
+                        {
+                            PageNum = page.Number,
+                            FormName = formName,
+                            Type = "CodeList",
+                            Text = text,
+                            X = (int)line.Max(w => w.Right),
+                            Y = (int)line.Max(w => w.Top)
+                        };
+                        res.Add(current);
+                    }
+                    continue;
+                }
+
+                var labelWords = bandWords.Where(w => w.Left < splitX).ToList();
+                var valueWords = bandWords.Where(w => w.Left >= splitX).ToList();
+                var label = JoinClinflashLines(labelWords);
+                var variable = label.Length > 0 && !IsClinflashLoglineTitle(label) ? label : null;
+                if (variable is not null)
+                {
+                    res.Add(new CrfExtractedAnnotation
+                    {
+                        PageNum = page.Number,
+                        FormName = formName,
+                        Type = "Variable",
+                        Text = variable,
+                        Variable = variable,
+                        X = (int)labelWords.Max(w => w.Right),
+                        Y = (int)labelWords.Max(w => w.Top)
+                    });
+                }
+
+                foreach (var line in GroupClinflashLines(valueWords))
+                {
+                    foreach (var chunk in SplitClinflashChunks(line))
+                    {
+                        res.Add(new CrfExtractedAnnotation
+                        {
+                            PageNum = page.Number,
+                            FormName = formName,
+                            Type = "Value",
+                            Text = chunk.Text,
+                            Variable = variable,
+                            Value = chunk.Text,
+                            X = (int)chunk.Right,
+                            Y = (int)chunk.Top
+                        });
+                    }
+                }
+            }
+        }
+
+        return res;
+    }
+
+    private static void AppendClinflashTable(
+        List<CrfExtractedAnnotation> res,
+        int pageNum,
+        string formName,
+        List<PdfRectangle> cells,
+        List<ClinWord> bandWords)
+    {
+        var rows = cells
+            .GroupBy(c => ((int)Math.Round(c.Top), (int)Math.Round(c.Bottom)))
+            .Select(g => g.OrderBy(c => c.Left).ToList())
+            .OrderByDescending(g => g[0].Top)
+            .ToList();
+        if (rows.Count == 0) return;
+
+        var headerCells = rows[0];
+        var headers = new List<string>();
+        foreach (var cell in headerCells)
+        {
+            var text = JoinClinflashLines(bandWords.Where(w => ClinflashInCell(w, cell)));
+            var isTitle = IsClinflashLoglineTitle(text);
+            headers.Add(isTitle ? string.Empty : text);
+            if (text.Length == 0 || isTitle) continue;
+            res.Add(new CrfExtractedAnnotation
+            {
+                PageNum = pageNum,
+                FormName = formName,
+                Type = "Variable",
+                Text = text,
+                Variable = text,
+                X = (int)cell.Right,
+                Y = (int)cell.Top
+            });
+        }
+
+        for (var r = 1; r < rows.Count; r++)
+        {
+            var row = rows[r];
+            for (var c = 0; c < row.Count; c++)
+            {
+                var text = JoinClinflashLines(bandWords.Where(w => ClinflashInCell(w, row[c])));
+                if (text.Length == 0 || IsClinflashAddLineChrome(text)) continue;
+                res.Add(new CrfExtractedAnnotation
+                {
+                    PageNum = pageNum,
+                    FormName = formName,
+                    Type = "Value",
+                    Text = text,
+                    Variable = c < headers.Count && headers[c].Length > 0 ? headers[c] : null,
+                    Value = text,
+                    X = (int)row[c].Right,
+                    Y = (int)row[c].Top
+                });
+            }
+        }
+    }
+
+    private static void AppendClinflashCellRows(
+        List<CrfExtractedAnnotation> res,
+        int pageNum,
+        string formName,
+        List<List<PdfRectangle>> rows,
+        List<ClinWord> bandWords,
+        double splitX)
+    {
+        foreach (var cells in rows)
+        {
+            var top = cells.Max(c => c.Top);
+            var bottom = cells.Min(c => c.Bottom);
+            var rowWords = bandWords
+                .Where(w =>
+                {
+                    var mid = (w.Top + w.Bottom) / 2;
+                    return mid >= bottom - 0.6 && mid <= top + 0.6;
+                })
+                .ToList();
+            if (rowWords.Count == 0) continue;
+
+            var labelWords = rowWords.Where(w => w.Left < splitX).ToList();
+            var valueWords = rowWords.Where(w => w.Left >= splitX).ToList();
+            var label = JoinClinflashLines(labelWords);
+            var variable = label.Length > 0 && !IsClinflashLoglineTitle(label) ? label : null;
+            if (variable is not null)
+            {
+                res.Add(new CrfExtractedAnnotation
+                {
+                    PageNum = pageNum,
+                    FormName = formName,
+                    Type = "Variable",
+                    Text = variable,
+                    Variable = variable,
+                    X = (int)labelWords.Max(w => w.Right),
+                    Y = (int)labelWords.Max(w => w.Top)
+                });
+            }
+
+            foreach (var line in GroupClinflashLines(valueWords))
+            {
+                foreach (var chunk in SplitClinflashChunks(line))
+                {
+                    res.Add(new CrfExtractedAnnotation
+                    {
+                        PageNum = pageNum,
+                        FormName = formName,
+                        Type = "Value",
+                        Text = chunk.Text,
+                        Variable = variable,
+                        Value = chunk.Text,
+                        X = (int)chunk.Right,
+                        Y = (int)chunk.Top
+                    });
+                }
+            }
+        }
+    }
+
+    private sealed record ClinWord(string Text, double Left, double Right, double Top, double Bottom);
+
+    // Clinflash marks required fields with a red asterisk; it is layout chrome, not CRF text.
+    private static bool IsClinflashRequiredMarker(Letter letter)
+    {
+        if (letter.Value != "*") return false;
+        var rgb = letter.Color.ToRGBValues();
+        return rgb.r > 0.9 && rgb.g < 0.1 && rgb.b < 0.1;
+    }
+
+    private static bool ClinflashInBand(ClinWord w, PdfRectangle band)
+    {
+        var mid = (w.Top + w.Bottom) / 2;
+        return mid >= band.Bottom - 0.6 && mid <= band.Top + 0.6;
+    }
+
+    private static bool ClinflashInCell(ClinWord w, PdfRectangle cell)
+    {
+        var midX = (w.Left + w.Right) / 2;
+        var midY = (w.Top + w.Bottom) / 2;
+        return midX >= cell.Left - 0.6 && midX <= cell.Right + 0.6 &&
+               midY >= cell.Bottom - 0.6 && midY <= cell.Top + 0.6;
+    }
+
+    private static bool IsClinflashOptionMarker(string text)
+    {
+        if (text.Length != 1) return false;
+        return text[0] is '\u25CB' or '\u25CF' or '\u25EF' or '\u3007' or '\u25A1' or '\u25A0' or '\u2610' or '\u2611';
+    }
+
+    // "Logline" heads the repeating grid and "+ Able to add lines" is its add-row control;
+    // neither is a CRF field or value.
+    private static bool IsClinflashLoglineTitle(string text) =>
+        string.Equals(text.Trim(), "Logline", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsClinflashAddLineChrome(string text)
+    {
+        var compact = new string(text.Where(c => c != '+' && !char.IsWhiteSpace(c)).ToArray());
+        return string.Equals(compact, "Abletoaddlines", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsClinflashCodeList(string text) =>
+        text.Length > 0 && Regex.IsMatch(text, @"\)\s*:\s*\d+\s*-");
+
+    // The first physical line of a code list carries "Label(...):1-..."; wrapped lines do not.
+    private static bool IsClinflashCodeListStart(string text) =>
+        text.Length > 0 && Regex.IsMatch(text, @"\)\s*:");
+
+    // Fill-in placeholders and format guides (e.g. "|_|_|/|_|_|_|/|_|_|_|_|", "____ MMM-YYYY",
+    // "DD-MMM-YYYY") describe an empty input field rather than a real value, so they are dropped.
+    private static bool IsClinflashPlaceholder(string text)
+    {
+        if (text.Contains("|_|", StringComparison.Ordinal)) return true;
+
+        var compact = new string(text
+            .Where(c => c is not ('_' or '|' or '/' or '-') && !char.IsWhiteSpace(c))
+            .ToArray());
+        return compact.Length == 0 || compact.All(c => "DMYHS".Contains(char.ToUpperInvariant(c)));
+    }
+
+    private static List<List<ClinWord>> GroupClinflashLines(IEnumerable<ClinWord> words)
+    {
+        var ordered = words.OrderByDescending(w => w.Bottom).ThenBy(w => w.Left).ToList();
+        var lines = new List<List<ClinWord>>();
+        foreach (var word in ordered)
+        {
+            if (lines.Count > 0 && Math.Abs(lines[^1][0].Bottom - word.Bottom) <= 2)
+                lines[^1].Add(word);
+            else
+                lines.Add([word]);
+        }
+        return lines;
+    }
+
+    private static string JoinClinflashLines(IEnumerable<ClinWord> words)
+    {
+        var parts = GroupClinflashLines(words)
+            .Select(JoinClinflashLine)
+            .Where(part => part.Length > 0);
+        return string.Join(" ", parts);
+    }
+
+    private static string JoinClinflashLine(IEnumerable<ClinWord> words)
+    {
+        var sb = new StringBuilder();
+        double previousRight = double.NaN;
+        foreach (var word in words.OrderBy(w => w.Left))
+        {
+            if (string.IsNullOrWhiteSpace(word.Text)) continue;
+            var text = word.Text.Trim();
+            if (text.Length == 0) continue;
+            if (sb.Length > 0 && !double.IsNaN(previousRight) && word.Left - previousRight > 0.6 && sb[^1] != ' ')
+                sb.Append(' ');
+            sb.Append(text);
+            previousRight = word.Right;
+        }
+        return Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+    }
+
+    private static List<(string Text, double Right, double Top)> SplitClinflashChunks(List<ClinWord> line)
+    {
+        List<(string Text, double Right, double Top)> chunks = [];
+        List<ClinWord> current = [];
+
+        void Flush()
+        {
+            if (current.Count > 0)
+            {
+                var text = JoinClinflashLine(current);
+                if (text.Length > 0 && !IsClinflashPlaceholder(text) && !IsClinflashAddLineChrome(text))
+                    chunks.Add((text, current.Max(w => w.Right), current.Max(w => w.Top)));
+                current.Clear();
+            }
+        }
+
+        foreach (var word in line.OrderBy(w => w.Left))
+        {
+            if (IsClinflashOptionMarker(word.Text))
+            {
+                Flush();
+                continue;
+            }
+            current.Add(word);
+        }
+        Flush();
+        return chunks;
     }
 
     private static double GetFontSize(TextBlock textBlock)

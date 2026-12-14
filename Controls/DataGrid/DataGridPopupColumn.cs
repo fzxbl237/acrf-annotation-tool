@@ -39,6 +39,8 @@ public class DataGridPopupColumn : DataGridBoundColumn
 
     public DataGridPopupColumn() { BindingTarget = Panel.TagProperty; }
 
+    internal override double GetCellFontSize() => FontSize;
+
     private DataGridCell? _pendingCell;
     private AtomFlyout? _activeFlyout;
 

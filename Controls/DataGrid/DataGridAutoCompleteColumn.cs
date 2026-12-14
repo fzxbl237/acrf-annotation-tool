@@ -1,9 +1,11 @@
 ﻿using System.Collections.Generic;
+using AtomUI.Controls;
 using AtomUI.Controls.Utils;
 using AtomUI.Data;
 using AtomUI.Desktop.Controls;
 using AtomAutoComplete = AtomUI.Desktop.Controls.AutoComplete;
 using AbstractAutoComplete = AtomUI.Desktop.Controls.AbstractAutoComplete;
+using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -82,6 +84,7 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             Margin = new Thickness(0),
+            StyleVariant = InputControlStyleVariant.Borderless,
             IsPopupMatchSelectWidth = true,
             MinimumPrefixLength = 0,
             ShouldUseOverlayPopup = true
@@ -198,6 +201,14 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
         {
             base.OnApplyTemplate(e);
             var textBox = TextInputBox;
+            if (textBox != null)
+            {
+                textBox.VerticalAlignment = VerticalAlignment.Stretch;
+                textBox.HorizontalAlignment = HorizontalAlignment.Stretch;
+                textBox.Margin = new Thickness(0);
+                if (textBox is AtomLineEdit lineEdit)
+                    lineEdit.StyleVariant = InputControlStyleVariant.Borderless;
+            }
             if (IsTextInputEdit)
             {
                 IsTextInputEdit = false;

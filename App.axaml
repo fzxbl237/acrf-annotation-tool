@@ -15,6 +15,7 @@
                 <ResourceInclude Source="avares://AcrfAnnotationTool/Controls/ButtonGroupThemes.axaml" />
                 <ResourceInclude Source="avares://AcrfAnnotationTool/Controls/ScrubInput/ScrubInputTheme.axaml" />
                 <ResourceInclude Source="avares://AcrfAnnotationTool/Controls/Popover/PopoverTheme.axaml" />
+                <ResourceInclude Source="avares://AcrfAnnotationTool/Controls/GooeyMenu/GooeyMenuTheme.axaml" />
                 <ResourceDictionary>
                     <ResourceDictionary.ThemeDictionaries>
                         <ResourceDictionary x:Key="Default">

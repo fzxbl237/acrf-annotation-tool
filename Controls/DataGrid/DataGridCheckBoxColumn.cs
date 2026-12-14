@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using AtomCheckBox = AtomUI.Desktop.Controls.CheckBox;
 
@@ -15,6 +16,8 @@ public class DataGridCheckBoxColumn : DataGridBoundColumn
 
     public DataGridCheckBoxColumn() { BindingTarget = AtomCheckBox.IsCheckedProperty; }
 
+    internal override bool CanEditItem(object? dataItem) => false;
+
     /// <summary>
     /// Display element: interactive CheckBox with TwoWay binding.
     /// Single click toggles the value directly, no edit mode needed.
@@ -26,6 +29,7 @@ public class DataGridCheckBoxColumn : DataGridBoundColumn
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
         };
+
         if (Binding != null && dataItem != null)
         {
             var b = CloneBinding(Binding);

@@ -100,13 +100,19 @@ public abstract class DataGridBoundColumn : DataGridColumn
             [nameof(Annotation.IsSelected)] = CreateAnnotationProperty(item => item.IsSelected, (item, value) => item.IsSelected = value),
         };
 
+    private static readonly Dictionary<string, ItemProperty> AnnotationPropertiesOrdinal =
+        new(AnnotationProperties, StringComparer.Ordinal);
+
     internal static bool TryGetAnnotationValue(object item, string path, bool ignoreCase, out object? value)
     {
-        if (item is Annotation && AnnotationProperties.TryGetValue(path, out var property) &&
-            (ignoreCase || AnnotationProperties.Keys.Contains(path, StringComparer.Ordinal)))
+        if (item is Annotation)
         {
-            value = property.GetValue(item);
-            return true;
+            var map = ignoreCase ? AnnotationProperties : AnnotationPropertiesOrdinal;
+            if (map.TryGetValue(path, out var property))
+            {
+                value = property.GetValue(item);
+                return true;
+            }
         }
 
         value = null;
@@ -121,9 +127,8 @@ public abstract class DataGridBoundColumn : DataGridColumn
         {
             if (!flags.HasFlag(BindingFlags.Public) || !flags.HasFlag(BindingFlags.Instance))
                 return null;
-            return AnnotationProperties.TryGetValue(path, out var property) &&
-                (flags.HasFlag(BindingFlags.IgnoreCase) || AnnotationProperties.Keys.Contains(path, StringComparer.Ordinal))
-                ? property : null;
+            var map = flags.HasFlag(BindingFlags.IgnoreCase) ? AnnotationProperties : AnnotationPropertiesOrdinal;
+            return map.TryGetValue(path, out var property) ? property : null;
         }
 
         return null;

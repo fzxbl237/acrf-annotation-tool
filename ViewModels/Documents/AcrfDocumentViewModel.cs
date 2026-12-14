@@ -77,6 +77,9 @@ public partial class AcrfDocumentViewModel : ObservableObject
     public double DomainAnnotationHorizontalOffset { get; private set; }
     public double DomainAnnotationVerticalOffset { get; private set; }
     public bool IsPdfAnnotationEditingEnabled { get; private set; }
+    private bool _areSelectionAnimationsEnabled;
+    public bool AreSelectionAnimationsEnabled => _areSelectionAnimationsEnabled;
+    public DomainColorGroupingMode DomainColorGroupingMode { get; private set; }
     public bool Language { get; private set; }
     private string GetAnnotationFontFamily() => Language ? "Arial Unicode MS" : "Arial";
 
@@ -119,6 +122,10 @@ public partial class AcrfDocumentViewModel : ObservableObject
         DomainAnnotationHorizontalOffset = settings.DomainAnnotationHorizontalOffset;
         DomainAnnotationVerticalOffset = settings.DomainAnnotationVerticalOffset;
         IsPdfAnnotationEditingEnabled = settings.IsPdfAnnotationEditingEnabled ?? false;
+        _areSelectionAnimationsEnabled = settings.AreSelectionAnimationsEnabled;
+        DomainColorGroupingMode = Enum.IsDefined(settings.DomainColorGroupingMode)
+            ? settings.DomainColorGroupingMode
+            : DomainColorGroupingMode.ByPage;
         Language = settings.Language;
         _cdiscDatasetCatalog.SetLanguage(Language);
         _source.Connect().Bind(out _annotations).Subscribe();
@@ -565,6 +572,37 @@ public partial class AcrfDocumentViewModel : ObservableObject
         }
     }
 
+    public void ApplySelectionAnimationsSetting(bool enabled)
+    {
+        if (!SetProperty(ref _areSelectionAnimationsEnabled, enabled, nameof(AreSelectionAnimationsEnabled)))
+            return;
+
+        var settings = ApplicationSettingsStore.Load() with { AreSelectionAnimationsEnabled = enabled };
+        if (!ApplicationSettingsStore.TrySave(settings, out var error))
+            Status = $"设置已更新，但配置保存失败：{error}";
+    }
+
+    public void ApplyDomainColorGroupingMode(DomainColorGroupingMode mode)
+    {
+        if (!Enum.IsDefined(mode) || DomainColorGroupingMode == mode)
+            return;
+
+        DomainColorGroupingMode = mode;
+        OnPropertyChanged(nameof(DomainColorGroupingMode));
+        RefreshAllAnnotationColors();
+
+        var settings = ApplicationSettingsStore.Load() with { DomainColorGroupingMode = mode };
+        if (ApplicationSettingsStore.TrySave(settings, out var error))
+        {
+            var modeLabel = mode == DomainColorGroupingMode.ByFormName ? "按 Form 名称" : "按页码";
+            Status = $"Domain 颜色分类方式已更新：{modeLabel}";
+        }
+        else
+        {
+            Status = $"设置已更新，但配置保存失败：{error}";
+        }
+    }
+
     [RelayCommand]
     private void UppercaseSelected()
     {
@@ -693,10 +731,30 @@ public partial class AcrfDocumentViewModel : ObservableObject
         return domain.Trim().ToUpperInvariant();
     }
 
+    private static string? NormalizeFormName(string? formName) =>
+        string.IsNullOrWhiteSpace(formName) ? null : formName.Trim();
+
+    private static string GetDomainColorByIndex(int index) =>
+        DomainColors[index is >= 0 and < 4 ? index : 0];
+
     private List<string> GetDistinctDomainCodes(int pageNum)
     {
         return _annotations
             .Where(annotation => annotation.PageNum == pageNum)
+            .Select(annotation => NormalizeDomainCode(annotation.AnnotationTextDomain))
+            .Where(domain => !string.IsNullOrWhiteSpace(domain))
+            .Select(domain => domain!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private List<string> GetDistinctDomainCodesByFormName(string formName)
+    {
+        return _annotations
+            .Where(annotation => string.Equals(
+                NormalizeFormName(annotation.FormName),
+                formName,
+                StringComparison.OrdinalIgnoreCase))
             .Select(annotation => NormalizeDomainCode(annotation.AnnotationTextDomain))
             .Where(domain => !string.IsNullOrWhiteSpace(domain))
             .Select(domain => domain!)
@@ -731,11 +789,63 @@ public partial class AcrfDocumentViewModel : ObservableObject
         return domainsByPage;
     }
 
+    private static Dictionary<string, List<string>> BuildDistinctDomainCodesByFormName(
+        IEnumerable<Annotation> annotations)
+    {
+        var domainsByForm = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var seenDomainsByForm = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var annotation in annotations)
+        {
+            var formName = NormalizeFormName(annotation.FormName);
+            var domain = NormalizeDomainCode(annotation.AnnotationTextDomain);
+            if (formName is null || domain is null)
+                continue;
+
+            if (!domainsByForm.TryGetValue(formName, out var domains))
+            {
+                domains = [];
+                domainsByForm.Add(formName, domains);
+                seenDomainsByForm.Add(
+                    formName,
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            }
+
+            if (seenDomainsByForm[formName].Add(domain))
+                domains.Add(domain);
+        }
+
+        return domainsByForm;
+    }
+
+    private IReadOnlyList<string> GetDomainListForAnnotation(
+        Annotation annotation,
+        IReadOnlyDictionary<int, List<string>> domainsByPage,
+        IReadOnlyDictionary<string, List<string>>? domainsByForm)
+    {
+        if (DomainColorGroupingMode == DomainColorGroupingMode.ByFormName &&
+            domainsByForm is not null &&
+            NormalizeFormName(annotation.FormName) is { } formName &&
+            domainsByForm.TryGetValue(formName, out var formDomains))
+        {
+            return formDomains;
+        }
+
+        return domainsByPage.TryGetValue(annotation.PageNum, out var pageDomains)
+            ? pageDomains
+            : Array.Empty<string>();
+    }
+
     private string GetAnnotationDomainColor(Annotation annotation)
     {
         var domain = NormalizeDomainCode(annotation.AnnotationTextDomain);
         if (annotation.PageNum <= 0 || domain is null)
             return DomainColors[0];
+
+        if (DomainColorGroupingMode == DomainColorGroupingMode.ByFormName &&
+            NormalizeFormName(annotation.FormName) is { } formName)
+        {
+            return GetAnnotationDomainColor(annotation, GetDistinctDomainCodesByFormName(formName));
+        }
 
         return GetAnnotationDomainColor(annotation, GetDistinctDomainCodes(annotation.PageNum));
     }
@@ -751,7 +861,7 @@ public partial class AcrfDocumentViewModel : ObservableObject
         for (var index = 0; index < domains.Count; index++)
         {
             if (string.Equals(domains[index], domain, StringComparison.OrdinalIgnoreCase))
-                return DomainColors[index is >= 0 and < 4 ? index : 0];
+                return GetDomainColorByIndex(index);
         }
 
         return DomainColors[0];
@@ -760,6 +870,12 @@ public partial class AcrfDocumentViewModel : ObservableObject
     private void RefreshPageAnnotationColors(int pageNum)
     {
         if (_viewer is null) return;
+        if (DomainColorGroupingMode == DomainColorGroupingMode.ByFormName)
+        {
+            RefreshAllAnnotationColors();
+            return;
+        }
+
         var domainsByPage = BuildDistinctDomainCodesByPage(_annotations);
         IReadOnlyList<string> domains = domainsByPage.TryGetValue(pageNum, out var pageDomains)
             ? pageDomains
@@ -773,52 +889,138 @@ public partial class AcrfDocumentViewModel : ObservableObject
             }
         }
 
-        GenerateDomainAnnotations(domainsByPage, pageNum);
+        GenerateDomainAnnotations(domainsByPage, null, pageNum);
     }
 
     private void RefreshAllAnnotationColors()
     {
         if (_viewer is null) return;
         var domainsByPage = BuildDistinctDomainCodesByPage(_annotations);
+        var domainsByForm = DomainColorGroupingMode == DomainColorGroupingMode.ByFormName
+            ? BuildDistinctDomainCodesByFormName(_annotations)
+            : null;
         foreach (var annotation in _annotations)
         {
             if (annotation.PageNum <= 0 || string.IsNullOrWhiteSpace(annotation.AnnotationText))
                 continue;
 
-            IReadOnlyList<string> domains = domainsByPage.TryGetValue(annotation.PageNum, out var pageDomains)
-                ? pageDomains
-                : Array.Empty<string>();
+            var domains = GetDomainListForAnnotation(annotation, domainsByPage, domainsByForm);
             var color = GetAnnotationDomainColor(annotation, domains);
             _viewer.UpdateAnnotationBackgroundColor(annotation.AnnotationUniqueId, color);
         }
 
-        GenerateDomainAnnotations(domainsByPage);
+        GenerateDomainAnnotations(domainsByPage, domainsByForm);
+    }
+
+    private static Dictionary<int, List<string>> BuildDistinctFormNamesByPage(
+        IEnumerable<Annotation> annotations)
+    {
+        var formsByPage = new Dictionary<int, List<string>>();
+        var seenFormsByPage = new Dictionary<int, HashSet<string>>();
+        foreach (var annotation in annotations)
+        {
+            if (annotation.PageNum <= 0)
+                continue;
+
+            var formName = NormalizeFormName(annotation.FormName);
+            if (formName is null)
+                continue;
+
+            if (!formsByPage.TryGetValue(annotation.PageNum, out var forms))
+            {
+                forms = [];
+                formsByPage.Add(annotation.PageNum, forms);
+                seenFormsByPage.Add(
+                    annotation.PageNum,
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            }
+
+            if (seenFormsByPage[annotation.PageNum].Add(formName))
+                forms.Add(formName);
+        }
+
+        return formsByPage;
     }
 
     private void GenerateDomainAnnotations(
         IReadOnlyDictionary<int, List<string>>? domainsByPage = null,
+        IReadOnlyDictionary<string, List<string>>? domainsByForm = null,
         int? pageNum = null)
     {
         if (_viewer is null) return;
         domainsByPage ??= BuildDistinctDomainCodesByPage(_annotations);
+        Dictionary<int, List<string>>? formsByPage = null;
+        if (DomainColorGroupingMode == DomainColorGroupingMode.ByFormName)
+        {
+            domainsByForm ??= BuildDistinctDomainCodesByFormName(_annotations);
+            formsByPage = BuildDistinctFormNamesByPage(_annotations);
+        }
+
         var firstPage = pageNum is > 0 ? pageNum.Value - 1 : 0;
         var lastPage = pageNum is > 0 ? pageNum.Value - 1 : _viewer.PageCount - 1;
 
         for (var pageIndex = firstPage; pageIndex <= lastPage && pageIndex < _viewer.PageCount; pageIndex++)
         {
-            IReadOnlyList<string> domains = domainsByPage.TryGetValue(pageIndex + 1, out var pageDomains)
-                ? pageDomains
-                : Array.Empty<string>();
-            var displays = domains
-                .Select((domain, index) =>
+            var currentPageNum = pageIndex + 1;
+            var displays = new List<DomainAnnotationDisplay>();
+
+            if (DomainColorGroupingMode == DomainColorGroupingMode.ByFormName &&
+                domainsByForm is not null &&
+                formsByPage is not null)
+            {
+                var seenDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                if (formsByPage.TryGetValue(currentPageNum, out var pageForms))
                 {
+                    foreach (var formName in pageForms)
+                    {
+                        if (!domainsByForm.TryGetValue(formName, out var formDomains))
+                            continue;
+
+                        for (var index = 0; index < formDomains.Count; index++)
+                        {
+                            var domain = formDomains[index];
+                            if (!seenDomains.Add(domain))
+                                continue;
+
+                            var text = _cdiscDatasetCatalog.FormatDomain(domain) ?? domain;
+                            displays.Add(new DomainAnnotationDisplay(
+                                Text: text,
+                                BackgroundColorHex: GetDomainColorByIndex(index),
+                                Width: GetDomainAnnotationWidth(text)));
+                        }
+                    }
+                }
+
+                // Fallback for annotations on this page that have no FormName.
+                if (domainsByPage.TryGetValue(currentPageNum, out var fallbackPageDomains))
+                {
+                    for (var index = 0; index < fallbackPageDomains.Count; index++)
+                    {
+                        var domain = fallbackPageDomains[index];
+                        if (!seenDomains.Add(domain))
+                            continue;
+
+                        var text = _cdiscDatasetCatalog.FormatDomain(domain) ?? domain;
+                        displays.Add(new DomainAnnotationDisplay(
+                            Text: text,
+                            BackgroundColorHex: GetDomainColorByIndex(index),
+                            Width: GetDomainAnnotationWidth(text)));
+                    }
+                }
+            }
+            else if (domainsByPage.TryGetValue(currentPageNum, out var pageDomains))
+            {
+                for (var index = 0; index < pageDomains.Count; index++)
+                {
+                    var domain = pageDomains[index];
                     var text = _cdiscDatasetCatalog.FormatDomain(domain) ?? domain;
-                    return new DomainAnnotationDisplay(
+                    displays.Add(new DomainAnnotationDisplay(
                         Text: text,
-                        BackgroundColorHex: DomainColors[index is >= 0 and < 4 ? index : 0],
-                        Width: GetDomainAnnotationWidth(text));
-                })
-                .ToList();
+                        BackgroundColorHex: GetDomainColorByIndex(index),
+                        Width: GetDomainAnnotationWidth(text)));
+                }
+            }
 
             _viewer.UpdatePageDomainAnnotations(
                 pageIndex,
@@ -899,13 +1101,14 @@ public partial class AcrfDocumentViewModel : ObservableObject
         try
         {
             var domainsByPage = BuildDistinctDomainCodesByPage(_annotations);
+            var domainsByForm = DomainColorGroupingMode == DomainColorGroupingMode.ByFormName
+                ? BuildDistinctDomainCodesByFormName(_annotations)
+                : null;
             var models = rows
                 .Where(row => row.PageNum > 0 && !string.IsNullOrWhiteSpace(row.AnnotationText))
                 .Select(row =>
                 {
-                    IReadOnlyList<string> domains = domainsByPage.TryGetValue(row.PageNum, out var pageDomains)
-                        ? pageDomains
-                        : Array.Empty<string>();
+                    var domains = GetDomainListForAnnotation(row, domainsByPage, domainsByForm);
                     return new FreeTextAnnotationModel
                     {
                         Id = row.AnnotationUniqueId,
@@ -934,7 +1137,7 @@ public partial class AcrfDocumentViewModel : ObservableObject
                 .ToList();
 
             _viewer.ReplaceAnnotations(models);
-            GenerateDomainAnnotations(domainsByPage);
+            GenerateDomainAnnotations(domainsByPage, domainsByForm);
         }
         finally { _synchronizing = false; }
     }
@@ -1118,6 +1321,13 @@ public partial class AcrfDocumentViewModel : ObservableObject
             if (e.PropertyName == nameof(Annotation.AnnotationTextDomain))
             {
                 RefreshPageAnnotationColors(row.PageNum);
+                return;
+            }
+
+            if (e.PropertyName == nameof(Annotation.FormName))
+            {
+                if (DomainColorGroupingMode == DomainColorGroupingMode.ByFormName)
+                    RefreshAllAnnotationColors();
                 return;
             }
 

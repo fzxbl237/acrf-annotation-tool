@@ -8,12 +8,12 @@ using AtomUI.Data;
 using AtomUI.Desktop.Controls;
 using AcrfAnnotationTool.Models;
 using AcrfAnnotationTool.ViewModels.Documents;
+using AcrfAnnotationTool.Controls;
 using AcrfAnnotationTool.Controls.Menus;
-using AtomUI.Icons.AntDesign;
 using AtomDialog = AtomUI.Desktop.Controls.Dialog;
 using AtomDialogButtonClickedEventArgs = AtomUI.Desktop.Controls.DialogButtonClickedEventArgs;
 using AtomDialogButtonRole = AtomUI.Desktop.Controls.DialogButtonRole;
-using PatChesDataGridRow = PatChes.Controls.DataGrid.DataGridRow;
+using DataGridRowContextRequestedEventArgs = PatChes.Controls.DataGrid.DataGridRowContextRequestedEventArgs;
 
 namespace AcrfAnnotationTool.Views;
 
@@ -25,7 +25,8 @@ public partial class AnnotationToolView : UserControl
         AdjustY
     }
 
-    private CoordinateOperation _pendingCoordinateOperation;
+    private CoordinateOperation _pendingSelectedRowCoordinateOperation;
+    private IReadOnlyList<Annotation> _pendingSelectedRowTargets = Array.Empty<Annotation>();
     private Annotation? _pendingDeletion;
 
     public AnnotationToolView()
@@ -33,7 +34,7 @@ public partial class AnnotationToolView : UserControl
         InitializeComponent();
         foreach (var column in AnnotationGrid.Columns.OfType<PatChes.Controls.DataGrid.DataGridComboBoxColumn>())
             if (Equals(column.Header, "Callout形状")) column.ItemsSource = Annotation.CalloutShapes;
-        AnnotationGrid.AddHandler(PointerPressedEvent, OnAnnotationGridPointerPressed, RoutingStrategies.Tunnel);
+        AnnotationGrid.RowContextRequested += OnAnnotationGridRowContextRequested;
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += OnAttachedToVisualTree;
     }
@@ -62,18 +63,9 @@ public partial class AnnotationToolView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void OnAnnotationGridPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnAnnotationGridRowContextRequested(object? sender, DataGridRowContextRequestedEventArgs e)
     {
-        if (!e.GetCurrentPoint(AnnotationGrid).Properties.IsRightButtonPressed)
-            return;
-
-        var visual = e.Source as Visual;
-        while (visual is not null && visual is not PatChesDataGridRow)
-            visual = visual.GetVisualParent();
-
-        if (visual is not PatChesDataGridRow row || row.DataContext is not Annotation annotation)
-            return;
-        if (DataContext is not AcrfDocumentViewModel viewModel)
+        if (e.Item is not Annotation annotation || DataContext is not AcrfDocumentViewModel viewModel)
             return;
 
         viewModel.SelectedItem = annotation;
@@ -84,32 +76,37 @@ public partial class AnnotationToolView : UserControl
             ClosesOnViewportChange = true,
             FocusReturnTarget = AnnotationGrid
         };
-        var deleteItem = new MenuEntry { Header = "删除", IsDestructive = true, Icon = new DeleteOutlined { Width = 16, Height = 16,StrokeBrush = Avalonia.Media.Brush.Parse("#FF4D4F"), Foreground = Avalonia.Media.Brush.Parse("#FF4D4F") } };
-        var copyItem = new MenuEntry { Header = "复制", Icon = new CopyOutlined { Width = 16, Height = 16 } };
-        var uppercaseItem = new MenuEntry { Header = "大写", Icon = new FontSizeOutlined { Width = 16, Height = 16 } };
-        var adjustXItem = new MenuEntry { Header = "批量调整 X", Icon = new ColumnWidthOutlined { Width = 16, Height = 16 } };
-        var adjustYItem = new MenuEntry { Header = "批量调整 Y", Icon = new ColumnHeightOutlined { Width = 16, Height = 16 } };
+        var deleteItem = new MenuEntry { Header = "删除", IsDestructive = true, Icon = new ArcIcon(ArcIcons.Trash2, 16) { Foreground = Avalonia.Media.Brush.Parse("#FF4D4F") } };
+        var copyItem = new MenuEntry { Header = "复制", Icon = new ArcIcon(ArcIcons.Copy, 16) };
+        var uppercaseItem = new MenuEntry { Header = "大写", Icon = new ArcIcon(ArcIcons.ALargeSmall, 16) };
+        var adjustSelectedRowXItem = new MenuEntry { Header = "批量修改选中行 X", Icon = new ArcIcon(ArcIcons.MoveHorizontal, 16) };
+        var adjustSelectedRowYItem = new MenuEntry { Header = "批量修改选中行 Y", Icon = new ArcIcon(ArcIcons.MoveVertical, 16) };
 
-        deleteItem.Click += (_, _) => OpenDeleteConfirmationDialog(row, annotation);
+        deleteItem.Click += (_, _) => OpenDeleteConfirmationDialog(AnnotationGrid, annotation);
         copyItem.Click += (_, _) => viewModel.CopySelectedCommand.Execute(null);
         uppercaseItem.Click += (_, _) => viewModel.UppercaseSelectedCommand.Execute(null);
-        adjustXItem.Click += (_, _) => OpenCoordinateDialog(row, CoordinateOperation.AdjustX);
-        adjustYItem.Click += (_, _) => OpenCoordinateDialog(row, CoordinateOperation.AdjustY);
+        adjustSelectedRowXItem.Click += (_, _) => OpenSelectedRowCoordinateDialog(AnnotationGrid, annotation, CoordinateOperation.AdjustX);
+        adjustSelectedRowYItem.Click += (_, _) => OpenSelectedRowCoordinateDialog(AnnotationGrid, annotation, CoordinateOperation.AdjustY);
 
 
         menu.Items.Add(copyItem);
         menu.Items.Add(uppercaseItem);
-        menu.Items.Add(adjustXItem);
-        menu.Items.Add(adjustYItem);
+        menu.Items.Add(adjustSelectedRowXItem);
+        menu.Items.Add(adjustSelectedRowYItem);
         menu.Items.Add(deleteItem);
-        menu.OpenAt(row, e.GetPosition(row));
+
+        var anchor = e.PlacementTarget;
+        var position = e.OriginalEvent.TryGetPosition(anchor, out var pt)
+            ? pt
+            : AnnotationGrid.GetCellViewportRect(e.RowIndex, 0).Center;
+        menu.OpenAt(anchor, position);
         e.Handled = true;
     }
 
-    private void OpenDeleteConfirmationDialog(PatChesDataGridRow row, Annotation annotation)
+    private void OpenDeleteConfirmationDialog(Control anchor, Annotation annotation)
     {
         _pendingDeletion = annotation;
-        DeleteConfirmationDialog.PlacementTarget = row;
+        DeleteConfirmationDialog.PlacementTarget = anchor;
         DeleteConfirmationDialog.IsOpen = true;
     }
 
@@ -128,33 +125,30 @@ public partial class AnnotationToolView : UserControl
         dialog.IsOpen = false;
     }
 
-    private void OpenCoordinateDialog(PatChesDataGridRow row, CoordinateOperation operation)
+    private void OpenSelectedRowCoordinateDialog(Control anchor, Annotation annotation, CoordinateOperation operation)
     {
-        if (DataContext is not AcrfDocumentViewModel viewModel)
-            return;
-
-        var pageCount = GetCoordinatePageCount(viewModel);
-        CoordinateStartPageInput.Maximum = pageCount;
-        CoordinateEndPageInput.Maximum = pageCount;
-        CoordinateStartPageInput.Value = 1;
-        CoordinateEndPageInput.Value = pageCount;
-        _pendingCoordinateOperation = operation;
-        CoordinateDialog.Title = GetCoordinateOperationTitle(operation);
-        CoordinateOffsetInput.Value = 0;
-        CoordinateErrorText.IsVisible = false;
-        CoordinateDialog.PlacementTarget = row;
-        CoordinateDialog.IsOpen = true;
+        var selectedRows = AnnotationGrid.GetSelectedRowItems().OfType<Annotation>().ToList();
+        _pendingSelectedRowTargets = selectedRows.Contains(annotation)
+            ? selectedRows
+            : new List<Annotation> { annotation };
+        _pendingSelectedRowCoordinateOperation = operation;
+        SelectedRowCoordinateDialog.Title = GetSelectedRowCoordinateOperationTitle(operation);
+        SelectedRowCoordinateSummaryText.Text = $"将作用于 {_pendingSelectedRowTargets.Count} 行";
+        SelectedRowCoordinateOffsetInput.Value = 0;
+        SelectedRowCoordinateErrorText.IsVisible = false;
+        SelectedRowCoordinateDialog.PlacementTarget = anchor;
+        SelectedRowCoordinateDialog.IsOpen = true;
     }
 
-    private void OnCoordinateDialogButtonClicked(object? sender, AtomDialogButtonClickedEventArgs e)
+    private void OnSelectedRowCoordinateDialogButtonClicked(object? sender, AtomDialogButtonClickedEventArgs e)
     {
         if (sender is not AtomDialog dialog || e.SourceButton.Role != AtomDialogButtonRole.AcceptRole)
             return;
 
-        if (CoordinateOffsetInput.Value is not decimal value)
+        if (SelectedRowCoordinateOffsetInput.Value is not decimal value)
         {
-            CoordinateErrorText.Text = "请输入偏移量。";
-            CoordinateErrorText.IsVisible = true;
+            SelectedRowCoordinateErrorText.Text = "请输入偏移量。";
+            SelectedRowCoordinateErrorText.IsVisible = true;
             return;
         }
 
@@ -165,36 +159,19 @@ public partial class AnnotationToolView : UserControl
         }
         catch (OverflowException)
         {
-            CoordinateErrorText.Text = "偏移量超出整数范围。";
-            CoordinateErrorText.IsVisible = true;
-            return;
-        }
-
-        if (DataContext is not AcrfDocumentViewModel viewModel)
-            return;
-
-        var pageCount = GetCoordinatePageCount(viewModel);
-        if (CoordinateStartPageInput.Value is not decimal startPage ||
-            CoordinateEndPageInput.Value is not decimal endPage ||
-            startPage != decimal.Truncate(startPage) || endPage != decimal.Truncate(endPage) ||
-            startPage < 1 || endPage > pageCount || startPage > endPage)
-        {
-            CoordinateErrorText.Text = $"请输入 1 至 {pageCount} 之间的整数页码，且起始页不能大于结束页。";
-            CoordinateErrorText.IsVisible = true;
+            SelectedRowCoordinateErrorText.Text = "偏移量超出整数范围。";
+            SelectedRowCoordinateErrorText.IsVisible = true;
             return;
         }
 
         var updates = new List<(Annotation Annotation, int X, int Y)>();
         try
         {
-            foreach (var annotation in viewModel.Annotations)
+            foreach (var annotation in _pendingSelectedRowTargets)
             {
-                if (annotation.PageNum < startPage || annotation.PageNum > endPage)
-                    continue;
-
                 var x = annotation.X;
                 var y = annotation.Y;
-                switch (_pendingCoordinateOperation)
+                switch (_pendingSelectedRowCoordinateOperation)
                 {
                     case CoordinateOperation.AdjustX:
                         x = checked(x + offset);
@@ -209,8 +186,8 @@ public partial class AnnotationToolView : UserControl
         }
         catch (OverflowException)
         {
-            CoordinateErrorText.Text = "坐标更新会超出整数范围，未修改任何观测。";
-            CoordinateErrorText.IsVisible = true;
+            SelectedRowCoordinateErrorText.Text = "坐标更新会超出整数范围，未修改任何观测。";
+            SelectedRowCoordinateErrorText.IsVisible = true;
             return;
         }
 
@@ -220,18 +197,14 @@ public partial class AnnotationToolView : UserControl
             update.Annotation.Y = update.Y;
         }
 
+        _pendingSelectedRowTargets = Array.Empty<Annotation>();
         dialog.IsOpen = false;
     }
 
-    private static int GetCoordinatePageCount(AcrfDocumentViewModel viewModel) =>
-        viewModel.PdfPageCount > 0
-            ? viewModel.PdfPageCount
-            : Math.Max(1, viewModel.Annotations.Select(annotation => annotation.PageNum).DefaultIfEmpty(1).Max());
-
-    private static string GetCoordinateOperationTitle(CoordinateOperation operation) => operation switch
+    private static string GetSelectedRowCoordinateOperationTitle(CoordinateOperation operation) => operation switch
     {
-        CoordinateOperation.AdjustX => "批量调整 X",
-        CoordinateOperation.AdjustY => "批量调整 Y",
-        _ => "批量坐标调整"
+        CoordinateOperation.AdjustX => "批量修改选中行 X",
+        CoordinateOperation.AdjustY => "批量修改选中行 Y",
+        _ => "批量修改选中行坐标"
     };
 }

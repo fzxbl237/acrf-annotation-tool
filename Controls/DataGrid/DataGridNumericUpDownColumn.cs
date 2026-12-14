@@ -1,4 +1,5 @@
-﻿using AtomNumericUpDown = AtomUI.Desktop.Controls.NumericUpDown;
+﻿using AtomUI.Controls;
+using AtomNumericUpDown = AtomUI.Desktop.Controls.NumericUpDown;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -27,6 +28,8 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
     {
         BindingTarget = NumericUpDown.ValueProperty;
     }
+
+    internal override bool UseTabularNumbers => true;
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
@@ -60,6 +63,7 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             Margin = new Thickness(0),
+            StyleVariant = InputControlStyleVariant.Borderless,
         };
     }
 

@@ -256,6 +256,7 @@ public sealed partial class DatabaseService(Func<SqliteConnection> createConnect
             "SELECT VariableName AS Content, Label AS Description " +
             "FROM template_variable " +
             "WHERE VariableName IS NOT NULL AND TRIM(VariableName) <> '' " +
+            "AND substr(TRIM(VariableName), 1, 2) <> '__' " +
             "UNION " +
             "SELECT variable_name || ' = ' || code_value AS Content, decoded_value AS Description " +
             "FROM variable_code_list " +
@@ -321,8 +322,10 @@ public sealed partial class DatabaseService(Func<SqliteConnection> createConnect
         }
 
         return domains
+            // Associated-person (AP*) domains do not get "not done" suggestions.
             .Where(name =>
                 name.All(char.IsLetterOrDigit) &&
+                !name.StartsWith("AP", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(name, "FINDINGS", StringComparison.OrdinalIgnoreCase))
             .Select(name => new Suggestion
             {

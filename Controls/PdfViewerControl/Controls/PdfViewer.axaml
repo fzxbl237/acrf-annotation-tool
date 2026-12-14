@@ -1,6 +1,5 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:antd-icons="https://atomui.net/icons/antdesign"
              xmlns:atom="https://atomui.net"
              xmlns:controls="using:AcrfAnnotationTool.Controls"
              x:Class="PdfViewerControl.Controls.PdfViewer"
@@ -14,7 +13,7 @@
         <Border Grid.Row="0" Background="#FFF9FAFB" BorderBrush="#FFE5E7EB" BorderThickness="0,0,0,1" Padding="10,4">
             <StackPanel VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <atom:IconButton x:Name="PdfSearchButton" Icon="{antd-icons:AntDesignIconProvider Kind=SearchOutlined}" IconWidth="15" IconHeight="15" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0" Margin="0,0,8,0" Foreground="#FF6B7280" ToolTip.Tip="搜索 PDF 原文 (Ctrl+F)" Click="OnPdfSearchButtonClick" />
+                    <atom:IconButton x:Name="PdfSearchButton" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Search}}" IconWidth="15" IconHeight="15" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0" Margin="0,0,8,0" Foreground="#FF6B7280" ToolTip.Tip="搜索 PDF 原文 (Ctrl+F)" Click="OnPdfSearchButtonClick" />
                     <atom:ComboBox x:Name="ZoomComboBox" Width="88" Height="32" MinHeight="32" Padding="6,0" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" IsEditable="True" SelectedIndex="2" FontSize="13" FontWeight="Normal" Foreground="#FF6B7280" Background="White" BorderBrush="#FFE5E7EB" BorderThickness="1" CornerRadius="6" SelectionChanged="ZoomComboBox_OnSelectionChanged" KeyDown="ZoomComboBox_OnKeyDown" LostFocus="ZoomComboBox_OnLostFocus">
                         <atom:ComboBoxItem Content="50%" />
                         <atom:ComboBoxItem Content="75%" />
@@ -28,10 +27,10 @@
                     <Border Width="1" Height="16" Background="#FFE5E7EB" Margin="8,0" VerticalAlignment="Center" />
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Border Width="24" Height="24" CornerRadius="6" BorderBrush="#FFE5E7EB" BorderThickness="1" Background="White">
-                            <atom:IconButton x:Name="ZoomOutButton" Icon="{antd-icons:AntDesignIconProvider Kind=MinusOutlined}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Background="Transparent" Foreground="#FF6B7280" Click="ZoomOutButton_OnClick" />
+                            <atom:IconButton x:Name="ZoomOutButton" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Minus}}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Background="Transparent" Foreground="#FF6B7280" Click="ZoomOutButton_OnClick" />
                         </Border>
                         <Border Width="24" Height="24" CornerRadius="6" BorderBrush="#FFE5E7EB" BorderThickness="1" Background="White">
-                            <atom:IconButton x:Name="ZoomInButton" Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Background="Transparent" Foreground="#FF6B7280" Click="ZoomInButton_OnClick" />
+                            <atom:IconButton x:Name="ZoomInButton" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.Plus}}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Background="Transparent" Foreground="#FF6B7280" Click="ZoomInButton_OnClick" />
                         </Border>
                     </StackPanel>
                 </StackPanel>
@@ -44,9 +43,9 @@
         <Border x:Name="PdfSearchBar" Grid.Row="1" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="8" Background="#FAFFFFFF" BorderBrush="#FFE5E7EB" BorderThickness="1" CornerRadius="8" BoxShadow="0 2 8 #18000000" ZIndex="12" MaxWidth="360">
             <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto,Auto" MinWidth="280">
                 <TextBox x:Name="PdfSearchTextBox" Grid.Column="0" MinWidth="100" Height="30" MinHeight="0" Padding="6,3" PlaceholderText="搜索 PDF 原文" TextChanged="OnPdfSearchTextChanged" />
-                <atom:IconButton x:Name="PdfSearchPreviousButton" Grid.Column="1" Icon="{antd-icons:AntDesignIconProvider Kind=UpOutlined}" IconWidth="12" IconHeight="12" Width="26" Height="28" MinWidth="0" MinHeight="0" Padding="0" ToolTip.Tip="上一个 (Shift+Enter / Shift+F3)" Click="OnPdfSearchPreviousClick" />
-                <atom:IconButton x:Name="PdfSearchNextButton" Grid.Column="2" Icon="{antd-icons:AntDesignIconProvider Kind=DownOutlined}" IconWidth="12" IconHeight="12" Width="26" Height="28" MinWidth="0" MinHeight="0" Padding="0" ToolTip.Tip="下一个 (Enter / F3)" Click="OnPdfSearchNextClick" />
-                <atom:IconButton Grid.Column="3" Icon="{antd-icons:AntDesignIconProvider Kind=CloseOutlined}" IconWidth="12" IconHeight="12" Width="26" Height="28" MinWidth="0" MinHeight="0" Padding="0" ToolTip.Tip="关闭 (Esc)" Click="OnPdfSearchCloseClick" />
+                <atom:IconButton x:Name="PdfSearchPreviousButton" Grid.Column="1" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.ChevronUp}}" IconWidth="12" IconHeight="12" Width="26" Height="28" MinWidth="0" MinHeight="0" Padding="0" ToolTip.Tip="上一个 (Shift+Enter / Shift+F3)" Click="OnPdfSearchPreviousClick" />
+                <atom:IconButton x:Name="PdfSearchNextButton" Grid.Column="2" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.ChevronDown}}" IconWidth="12" IconHeight="12" Width="26" Height="28" MinWidth="0" MinHeight="0" Padding="0" ToolTip.Tip="下一个 (Enter / F3)" Click="OnPdfSearchNextClick" />
+                <atom:IconButton Grid.Column="3" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.X}}" IconWidth="12" IconHeight="12" Width="26" Height="28" MinWidth="0" MinHeight="0" Padding="0" ToolTip.Tip="关闭 (Esc)" Click="OnPdfSearchCloseClick" />
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="10" Margin="0,5,0,0">
                     <CheckBox x:Name="PdfSearchMatchCase" Content="区分大小写" FontSize="12" MinHeight="24" Click="OnPdfSearchOptionsChanged" />
                     <CheckBox x:Name="PdfSearchWholeWord" Content="整词" FontSize="12" MinHeight="24" Click="OnPdfSearchOptionsChanged" />
@@ -57,13 +56,13 @@
         <Grid x:Name="PageNumberHotspot" Grid.Row="1" Height="84" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" ZIndex="10" Background="Transparent" IsHitTestVisible="False" />
         <Border x:Name="PageNumberBar" Grid.Row="1" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Padding="6,3" Background="#F5FFFFFF" BorderBrush="#FFE5E7EB" BorderThickness="1" CornerRadius="10" BoxShadow="0 1 4 #10000000" ZIndex="11" PointerEntered="PageNumberHotspot_OnPointerEntered" PointerExited="PageNumberHotspot_OnPointerExited">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
-                <atom:IconButton x:Name="PrevPageButton" Icon="{antd-icons:AntDesignIconProvider Kind=LeftOutlined}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Foreground="#FF6B7280" VerticalAlignment="Center" Click="PrevPage_OnClick" />
+                <atom:IconButton x:Name="PrevPageButton" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.ChevronLeft}}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Foreground="#FF6B7280" VerticalAlignment="Center" Click="PrevPage_OnClick" />
                 <Border Width="32" Height="24" CornerRadius="4" BorderBrush="#FFE5E7EB" BorderThickness="1" Background="White" VerticalAlignment="Center">
                     <TextBox x:Name="CurrentPageNumberText" Width="30" Height="22" MinWidth="0" MinHeight="0" MaxWidth="30" HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" TextAlignment="Center" Padding="0" BorderThickness="0" FontSize="13" Foreground="#FF6B7280" Text="0" MaxLength="9" TextChanged="CurrentPageNumberText_OnTextChanged" KeyDown="CurrentPageNumberText_OnKeyDown" LostFocus="CurrentPageNumberText_OnLostFocus" />
                 </Border>
                 <TextBlock Text="/" Margin="3,0" VerticalAlignment="Center" FontSize="13" Foreground="#FF9CA3AF" />
                 <TextBlock x:Name="PageCountText" MinWidth="24" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" FontSize="13" Foreground="#FF6B7280" />
-                <atom:IconButton x:Name="NextPageButton" Icon="{antd-icons:AntDesignIconProvider Kind=RightOutlined}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Foreground="#FF6B7280" VerticalAlignment="Center" Click="NextPage_OnClick" />
+                <atom:IconButton x:Name="NextPageButton" Icon="{controls:ArcIcon {x:Static controls:ArcIcons.ChevronRight}}" IconWidth="12" IconHeight="12" Width="22" Height="22" MinWidth="0" MinHeight="0" Padding="0" Foreground="#FF6B7280" VerticalAlignment="Center" Click="NextPage_OnClick" />
             </StackPanel>
         </Border>
         <Border Grid.Row="2" Background="#FFF9FAFB" BorderBrush="#FFE5E7EB" BorderThickness="0,1,0,0" Padding="8,4">

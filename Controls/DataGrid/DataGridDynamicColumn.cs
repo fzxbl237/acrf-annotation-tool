@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AtomUI.Controls;
 using AbstractAutoComplete = AtomUI.Desktop.Controls.AbstractAutoComplete;
 using AtomComboBox = AtomUI.Desktop.Controls.ComboBox;
 using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
@@ -170,6 +171,8 @@ public class DataGridDynamicColumn : DataGridBoundColumn
         editor.HorizontalAlignment = HorizontalAlignment.Stretch;
         editor.VerticalAlignment = VerticalAlignment.Stretch;
         editor.Margin = new Thickness(0);
+        if (editor is IInputControlStyleVariantAware input)
+            input.StyleVariant = InputControlStyleVariant.Borderless;
 
         switch (editor)
         {
@@ -196,6 +199,7 @@ public class DataGridDynamicColumn : DataGridBoundColumn
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             Margin = new Thickness(0),
+            StyleVariant = InputControlStyleVariant.Borderless,
         };
     }
 

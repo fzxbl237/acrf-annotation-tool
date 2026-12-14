@@ -4,16 +4,14 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
-using AtomUI.Icons.AntDesign;
+using AcrfAnnotationTool.Controls;
 using AtomButton = AtomUI.Desktop.Controls.Button;
 using AtomCheckBox = AtomUI.Desktop.Controls.CheckBox;
-using AcrfAnnotationTool.Controls.Menus;
-
 using AtomFlyout = AtomUI.Desktop.Controls.Flyout;
+using AcrfAnnotationTool.Controls.Menus;
 
 namespace PatChes.Controls.DataGrid;
 
@@ -31,6 +29,7 @@ public class DataGridColumnHeader : Control
     private Border? _resizeIndicator;
     private Border? _filterButton;
     private DrawnGeometry? _filterIcon;
+    private TextBlock? _headerText;
     private AtomFlyout? _filterFlyout;
     private AtomFlyout? _columnChooserFlyout;
     private DataGridFilterPopup? _filterContent;
@@ -45,6 +44,10 @@ public class DataGridColumnHeader : Control
     private const double FilterButtonWidth = 22;
     private const double FilterButtonGap = 6;
     private const double FilterIconSize = 14;
+    private const double HeaderTextLeftMargin = 4;
+    private const double HeaderTextRightMargin = 4;
+    internal const double HeaderHorizontalPadding = HeaderTextLeftMargin + HeaderTextRightMargin;
+    private const double MinimumHeaderTextWidth = 20;
 
     private const string FunnelGeometry =
         "M320 352h400l2.88 0.256A16 16 0 0 1 720 384H320a16 16 0 0 1-2.88-31.744L320 352z " +
@@ -57,16 +60,45 @@ public class DataGridColumnHeader : Control
         "M368 480h288a16 16 0 0 1 2.88 31.744L656 512h-288a16 16 0 0 1-2.88-31.744L368 480z " +
         "M832 288a96 96 0 1 1-192 0 96 96 0 0 1 192 0z";
 
-    private static readonly IBrush FilterBgHover = new SolidColorBrush(Color.Parse("#E0E0E0"));
+    private static readonly IBrush FilterBgHover = DataGridBrushes.Pressed;
     private static readonly IBrush FilterBgDefault = new SolidColorBrush(Colors.Transparent);
-    private static readonly IBrush FilterIconDefaultBrush = new SolidColorBrush(Color.Parse("#888888"));
-    private static readonly IBrush FilterIconActiveBrush = new SolidColorBrush(Color.Parse("#0078D4"));
+    private static readonly IBrush FilterIconDefaultBrush = DataGridBrushes.MutedText;
+    private static readonly IBrush FilterIconActiveBrush = DataGridBrushes.Link;
 
     protected override Size MeasureOverride(Size availableSize)
     {
         EnsureVisualTree();
+        SyncMinimumHeaderWidth();
+        SyncHeaderTextMargin();
         if (_root != null) { _root.Measure(availableSize); return _root.DesiredSize; }
         return base.MeasureOverride(availableSize);
+    }
+
+    internal static double GetHeaderDecorationsWidth(DataGridColumn? column)
+    {
+        bool showsFilterButton = column?.IsFilterable == true && column is not DataGridCheckBoxColumn;
+        return showsFilterButton ? FilterButtonWidth + IndicatorLineWidth + FilterButtonGap : 0;
+    }
+
+    private void SyncMinimumHeaderWidth()
+    {
+        if (OwningColumn == null) return;
+
+        double minWidth = HeaderTextLeftMargin
+                          + MinimumHeaderTextWidth
+                          + HeaderTextRightMargin
+                          + GetHeaderDecorationsWidth(OwningColumn);
+        if (Math.Abs(OwningColumn.MinimumHeaderWidth - minWidth) < 0.01) return;
+        OwningColumn.MinimumHeaderWidth = minWidth;
+    }
+
+    private void SyncHeaderTextMargin()
+    {
+        if (_headerText == null) return;
+
+        double rightReserve = GetHeaderDecorationsWidth(OwningColumn) + HeaderTextRightMargin;
+        if (Math.Abs(_headerText.Margin.Right - rightReserve) < 0.01) return;
+        _headerText.Margin = new Thickness(HeaderTextLeftMargin, 0, rightReserve, 0);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -96,21 +128,28 @@ public class DataGridColumnHeader : Control
     {
         if (_root != null) return;
 
-        _root = new Border { ClipToBounds = true, Background = new SolidColorBrush(Color.Parse("#F0F0F0")) };
+        _root = new Border
+        {
+            ClipToBounds = true,
+            Background = OwningColumn?.DataGridOwner?.HeaderBackground ?? DataGridBrushes.Header,
+            BorderBrush = DataGridBrushes.Divider,
+        };
 
-        _root.Child = new TextBlock
+        _headerText = new TextBlock
         {
             Text = OwningColumn?.Header ?? "",
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             FontWeight = FontWeight.SemiBold,
             FontSize = 13,
-            Foreground = new SolidColorBrush(Color.Parse("#333333")),
-            Margin = new Thickness(4, 0),
+            Foreground = DataGridBrushes.HeaderText,
+            Margin = new Thickness(HeaderTextLeftMargin, 0, HeaderTextRightMargin, 0),
         };
+        _root.Child = _headerText;
 
         _resizeIndicator = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#999999")),
+            Background = DataGridBrushes.MutedText,
             CornerRadius = new CornerRadius(1),
             IsVisible = true,
         };
@@ -152,6 +191,47 @@ public class DataGridColumnHeader : Control
         _filterButton.PointerExited += (_, _) => { _isMouseOverFilterButton = false; SyncFilterIcon(); };
 
         SyncFilterIcon();
+        SyncSeparators();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SyncSeparators();
+    }
+
+    internal void BindColumn(DataGridColumn column)
+    {
+        OwningColumn = column;
+        _isMouseOverFilterButton = false;
+        _isResizing = false;
+        if (_root == null)
+            return;
+
+        if (_headerText != null)
+            _headerText.Text = column.Header ?? "";
+
+        SyncMinimumHeaderWidth();
+        SyncHeaderTextMargin();
+        SyncFilterIcon();
+        SyncSeparators();
+    }
+
+    internal void SyncHeaderText()
+    {
+        if (_headerText != null)
+            _headerText.Text = OwningColumn?.Header ?? "";
+    }
+
+    internal void SyncSeparators()
+    {
+        if (_root == null) return;
+        bool showVertical = AreSeparatorsVisible && OwningColumn?.DataGridOwner?.ShowsVerticalGridLines == true;
+        double hairline = OwningColumn?.DataGridOwner?.GridLineThickness ?? DataGridHairline.GetThickness(this);
+        _root.BorderThickness = new Thickness(0, 0, showVertical ? hairline : 0, 0);
+        if (_resizeIndicator != null)
+            _resizeIndicator.IsVisible = !showVertical;
+        InvalidateArrange();
     }
 
     internal void SetFrozenBackground(IBrush background)
@@ -164,14 +244,14 @@ public class DataGridColumnHeader : Control
 
     /// <summary>
     /// Central icon state update. Rules:
-    ///   filtered → funnel + dot, blue fill, always visible
-    ///   hovered  → funnel (no dot), highlight background
-    ///   default  → funnel (no dot), gray, no highlight, always visible
+    ///   filtered -> funnel + dot, blue fill, always visible
+    ///   hovered  -> funnel (no dot), highlight background
+    ///   default  -> funnel (no dot), gray, no highlight, always visible
     /// </summary>
-    private void SyncFilterIcon()
+    internal void SyncFilterIcon()
     {
         if (_filterIcon == null || _filterButton == null) return;
-        if (OwningColumn is DataGridCheckBoxColumn)
+        if (OwningColumn is DataGridCheckBoxColumn || OwningColumn?.IsFilterable != true)
         {
             _filterButton.IsVisible = false;
             return;
@@ -182,7 +262,7 @@ public class DataGridColumnHeader : Control
         if (OwningColumn?.IsFiltered == true)
         {
             _filterIcon.PathData = FunnelWithDotGeometry;
-            _filterIcon.Fill = _isMouseOverFilterButton ? FilterIconActiveBrush : FilterIconActiveBrush;
+            _filterIcon.Fill = FilterIconActiveBrush;
             _filterButton.Background = _isMouseOverFilterButton ? FilterBgHover : FilterBgDefault;
         }
         else if (_isMouseOverFilterButton)
@@ -226,8 +306,15 @@ public class DataGridColumnHeader : Control
         var pos = e.GetPosition(this);
         double w = Bounds.Width;
 
-        if (_resizeIndicator != null && pos.X > w - ResizeRegionWidth)
+        if (pos.X > w - ResizeRegionWidth)
         {
+            if (e.ClickCount >= 2 && pt.Properties.IsLeftButtonPressed)
+            {
+                OwningColumn.DataGridOwner?.AutoFitColumn(OwningColumn);
+                e.Handled = true;
+                return;
+            }
+
             _isResizing = true;
             _resizeStartX = e.GetPosition(OwningColumn.DataGridOwner).X;
             _resizeStartWidth = OwningColumn.GetEffectiveWidth();
@@ -236,7 +323,9 @@ public class DataGridColumnHeader : Control
         }
         else if (pt.Properties.IsLeftButtonPressed)
         {
-            if (pos.X > w - FilterButtonWidth - IndicatorLineWidth - FilterButtonGap && OwningColumn.IsFilterable)
+            if (OwningColumn is not DataGridCheckBoxColumn &&
+                OwningColumn.IsFilterable &&
+                pos.X > w - FilterButtonWidth - IndicatorLineWidth - FilterButtonGap)
             {
                 ShowFilterPopup();
                 e.Handled = true;
@@ -253,7 +342,7 @@ public class DataGridColumnHeader : Control
         {
             double currentX = e.GetPosition(OwningColumn.DataGridOwner).X;
             double delta = currentX - _resizeStartX;
-            double newWidth = Math.Max(OwningColumn.MinWidth, Math.Min(OwningColumn.MaxWidth, _resizeStartWidth + delta));
+            double newWidth = Math.Max(OwningColumn.GetLayoutMinWidth(), Math.Min(OwningColumn.MaxWidth, _resizeStartWidth + delta));
             OwningColumn.Width = new GridLength(newWidth, GridUnitType.Pixel);
             e.Handled = true;
             return;
@@ -285,19 +374,19 @@ public class DataGridColumnHeader : Control
         var grid = OwningColumn.DataGridOwner;
         bool hasFilter = grid.Columns.Any(c => c.IsFiltered);
 
+        var target = grid.HeadersPresenter as Control ?? this;
         var menu = new MenuSurface
         {
             Variant = MenuSurfaceVariant.Context,
             ClosesOnViewportChange = true,
             ClosesOnAnchorPress = true,
-            FocusReturnTarget = grid.HeadersPresenter as Control ?? this
+            FocusReturnTarget = target,
         };
 
-        var target = grid.HeadersPresenter as Control ?? this;
         var chooserItem = new MenuEntry
         {
             Header = "列选择 (Column Chooser)",
-            Icon = new TableOutlined { Width = 16, Height = 16 }
+            Icon = new ArcIcon(ArcIcons.Table, 16),
         };
         chooserItem.Click += (_, _) => ShowColumnChooserFlyout(grid, target);
         menu.Items.Add(chooserItem);
@@ -305,7 +394,7 @@ public class DataGridColumnHeader : Control
         var clearAllItem = new MenuEntry
         {
             Header = "取消所有筛选",
-            Icon = new ClearOutlined { Width = 16, Height = 16 },
+            Icon = new ArcIcon(ArcIcons.FilterX, 16),
             IsEnabled = hasFilter,
         };
         clearAllItem.Click += (_, _) => grid.ClearAllFilters();
@@ -337,7 +426,7 @@ public class DataGridColumnHeader : Control
             Text = "列选择",
             FontSize = 15,
             FontWeight = FontWeight.SemiBold,
-            Foreground = new SolidColorBrush(Color.Parse("#1A1A1A")),
+            Foreground = DataGridBrushes.Text,
             Margin = new Thickness(0, 0, 0, 4),
         });
 
@@ -438,7 +527,6 @@ public class DataGridColumnHeader : Control
             OwningGrid = grid,
         };
 
-        // 在 Popup 的上下文中显式加载主题
         if (this.TryFindResource(typeof(DataGridFilterPopup), out var themeResource) == true
             && themeResource is ControlTheme filterTheme)
         {

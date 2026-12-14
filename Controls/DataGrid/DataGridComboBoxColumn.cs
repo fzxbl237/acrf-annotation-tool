@@ -6,7 +6,8 @@ using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using AtomUI.Icons.AntDesign;
+using AcrfAnnotationTool.Controls;
+using AtomUI.Controls;
 using AtomIconButton = AtomUI.Desktop.Controls.IconButton;
 using ComboBox = AtomUI.Desktop.Controls.ComboBox;
 
@@ -33,6 +34,12 @@ public class DataGridComboBoxColumn : DataGridBoundColumn
 
     public DataGridComboBoxColumn() { BindingTarget = ComboBox.SelectedItemProperty; }
 
+    internal override DataGridCellIconKind GetCellTrailingIcon(object? dataItem) => DataGridCellIconKind.ChevronDown;
+    internal override double GetCellLeftPadding() => 8d;
+    internal override double GetCellFontSize() => FontSize;
+    internal override IBrush GetCellForeground() => Foreground ?? DataGridColumn.DefaultCellTextForeground;
+    internal override TextTrimming GetCellTextTrimming() => TextTrimming.CharacterEllipsis;
+
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
         var panel = new Grid
@@ -56,7 +63,7 @@ public class DataGridComboBoxColumn : DataGridBoundColumn
 
         var arrow = new AtomIconButton
         {
-            Icon = new DownOutlined(),
+            Icon = new ArcIcon(ArcIcons.ChevronDown),
             Width = 18,
             Height = 18,
             MinWidth = 0,
@@ -122,6 +129,7 @@ public class DataGridComboBoxColumn : DataGridBoundColumn
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             FocusAdorner = null,
+            StyleVariant = InputControlStyleVariant.Borderless,
             BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Colors.Transparent),
         };

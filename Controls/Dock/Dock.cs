@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using AtomUI.Icons.AntDesign;
+using AcrfAnnotationTool.Controls;
 using AtomIconButton = AtomUI.Desktop.Controls.IconButton;
 using AtomWindow = AtomUI.Desktop.Controls.Window;
 
@@ -98,7 +98,7 @@ public sealed class Dock : UserControl
     {
         _title = new TextBlock { Text = PaneTitle, FontSize = 14, FontWeight = FontWeight.SemiBold,
             Foreground = Brush.Parse("#1D293D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0) };
-        _floatButton = new AtomIconButton { Icon = new ArrowUpOutlined { RenderTransform = new RotateTransform(45),
+        _floatButton = new AtomIconButton { Icon = new ArcIcon(ArcIcons.ArrowUp) { RenderTransform = new RotateTransform(45),
                 RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative) },
             IconWidth = 16, IconHeight = 16, Width = 32, Height = 30, MinWidth = 0, Margin = new Thickness(0, 0, 8, 0),
             Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0),
@@ -108,7 +108,7 @@ public sealed class Dock : UserControl
         var headerGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         var tabGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto") };
         tabGrid.Children.Add(_title);
-        var close = _closeTab = new AtomIconButton { Name = "CloseDocumentTab", Icon = new CloseOutlined(),
+        var close = _closeTab = new AtomIconButton { Name = "CloseDocumentTab", Icon = new ArcIcon(ArcIcons.X),
             IconWidth = 14, IconHeight = 14, Foreground = Brushes.White,
             Width = 26, Height = 26, MinWidth = 0, Padding = new Thickness(6), Margin = new Thickness(0, 0, 6, 0),
             Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
@@ -337,7 +337,7 @@ public sealed class Dock : UserControl
         if (!IsPaneOpen) return;
         if (Layout == DockLayout.Floating)
         {
-            _floatButton.Icon = new ArrowDownOutlined { RenderTransform = new RotateTransform(45),
+            _floatButton.Icon = new ArcIcon(ArcIcons.ArrowDown) { RenderTransform = new RotateTransform(45),
                 RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative) };
             if (_owner is null) return;
             var window = new AtomWindow
@@ -370,7 +370,7 @@ public sealed class Dock : UserControl
             if (saved?.FloatingMaximized == true) window.WindowState = WindowState.Maximized;
             return;
         }
-        _floatButton.Icon = new ArrowUpOutlined { RenderTransform = new RotateTransform(45),
+        _floatButton.Icon = new ArcIcon(ArcIcons.ArrowUp) { RenderTransform = new RotateTransform(45),
             RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative) };
         if (MainContent is null)
         {

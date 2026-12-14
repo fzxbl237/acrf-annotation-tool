@@ -263,6 +263,8 @@ public partial class PdfViewer
     public int GetAnnotationCount() => _annotations.Count;
     public int GetAnnotationCountOnPage(int pageIndex) => _annotations.Count(a => a.PageIndex == pageIndex);
 
+    private const double BaseDisplayScale = 96.0 / 72.0;
+
     public void UpdatePageDomainAnnotations(
         int pageIndex,
         IReadOnlyList<DomainAnnotationDisplay> displays,
@@ -281,8 +283,9 @@ public partial class PdfViewer
         var scale = _loader.DisplayScale;
         slot.DomainAnnotationHorizontalOffset = horizontalOffset;
         slot.DomainAnnotationVerticalOffset = verticalOffset;
-        var x = horizontalOffset / scale;
-        var top = verticalOffset / scale;
+        var x = horizontalOffset / BaseDisplayScale;
+        var top = verticalOffset / BaseDisplayScale;
+        const double domainGapPoints = 4.0 / BaseDisplayScale;
 
         if (slot.DomainAnnotationModels.Count != visibleDisplays.Count)
         {
@@ -296,7 +299,7 @@ public partial class PdfViewer
                     PageIndex = pageIndex,
                     PdfX = x,
                     PdfY = pageHeightPoints - top - GetDomainAnnotationHeight(),
-                    Width = GetDomainAnnotationWidth(display.Width, x, pageWidthPoints, scale),
+                    Width = GetDomainAnnotationWidth(display.Width, x, pageWidthPoints),
                     Height = GetDomainAnnotationHeight(),
                     Text = display.Text,
                     FontSize = 10,
@@ -308,7 +311,7 @@ public partial class PdfViewer
                     BorderStyle = AnnotationBorderStyle.Solid
                 };
                 slot.DomainAnnotationModels.Add(model);
-                x += model.Width + 4 / scale;
+                x += model.Width + domainGapPoints;
             }
             RebuildDomainAnnotationControls(slot);
             return;
@@ -323,7 +326,7 @@ public partial class PdfViewer
             model.BackgroundColorHex = display.BackgroundColorHex;
             model.IsBold = !UsesChineseAnnotationFont();
             model.VerticalTextAlignment = AnnotationVerticalTextAlignment.Center;
-            model.Width = GetDomainAnnotationWidth(display.Width, x, pageWidthPoints, scale);
+            model.Width = GetDomainAnnotationWidth(display.Width, x, pageWidthPoints);
             model.Height = GetDomainAnnotationHeight();
             model.PdfX = x;
             model.PdfY = pageHeightPoints - top - model.Height;
@@ -334,13 +337,13 @@ public partial class PdfViewer
                 annotation.IsHitTestVisible = false;
                 annotation.ApplyLayoutFromPdf(pageHeightPoints, scale);
             }
-            x += model.Width + 4 / scale;
+            x += model.Width + domainGapPoints;
         }
     }
 
-    private static double GetDomainAnnotationWidth(double measuredWidth, double x, double pageWidthPoints, double scale)
+    private static double GetDomainAnnotationWidth(double measuredWidth, double x, double pageWidthPoints)
     {
-        var remainingWidth = Math.Max(20, pageWidthPoints - x - 8 / scale);
+        var remainingWidth = Math.Max(20, pageWidthPoints - x - 8.0 / BaseDisplayScale);
         return Math.Clamp(measuredWidth, 20, remainingWidth);
     }
 

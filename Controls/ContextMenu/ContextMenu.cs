@@ -8,7 +8,6 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using AtomUI.Icons.AntDesign;
 
 namespace AcrfAnnotationTool.Controls.Menus;
 
@@ -333,25 +332,25 @@ public class ContextMenu : ContentControl
             _cut = new MenuEntry
             {
                 Header = "剪切",
-                Icon = new ScissorOutlined { Width = 16, Height = 16 },
+                Icon = new ArcIcon(ArcIcons.Scissors, 16),
                 InputGesture = new KeyGesture(Key.X, KeyModifiers.Control)
             };
             _copy = new MenuEntry
             {
                 Header = "复制",
-                Icon = new CopyOutlined { Width = 16, Height = 16 },
+                Icon = new ArcIcon(ArcIcons.Copy, 16),
                 InputGesture = new KeyGesture(Key.C, KeyModifiers.Control)
             };
             _paste = new MenuEntry
             {
                 Header = "粘贴",
-                Icon = new SnippetsOutlined { Width = 16, Height = 16 },
+                Icon = new ArcIcon(ArcIcons.ClipboardPaste, 16),
                 InputGesture = new KeyGesture(Key.V, KeyModifiers.Control)
             };
             _selectAll = new MenuEntry
             {
                 Header = "全选",
-                Icon = new SelectOutlined { Width = 16, Height = 16 },
+                Icon = new ArcIcon(ArcIcons.TextSelect, 16),
                 InputGesture = new KeyGesture(Key.A, KeyModifiers.Control),
                 HasSeparatorBefore = true
             };

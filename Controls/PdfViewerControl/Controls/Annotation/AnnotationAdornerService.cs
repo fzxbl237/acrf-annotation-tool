@@ -33,6 +33,10 @@ internal static class AnnotationAdornerService
         if (s) SelectWithTravel(c);
         else UpdateAdornerState(c);
     }
+
+    private static bool ShouldAnimateHighlight(FreeTextAnnotationControl c) =>
+        c.GetValue(PdfViewer.AreSelectionAnimationsEnabledProperty);
+
     internal static bool IsHighlighted(FreeTextAnnotationControl c) => c.IsSelected || _pointerOver.GetValueOrDefault(c);
     public static void UpdateAdornerState(FreeTextAnnotationControl c) { if (IsHighlighted(c)) EnsureVisible(c); else Hide(c); }
     public static void SetPointerOver(FreeTextAnnotationControl c, bool o) { if (o) _pointerOver[c] = true; else _pointerOver.Remove(c); UpdateAdornerState(c); }
@@ -70,8 +74,19 @@ internal static class AnnotationAdornerService
     /// </summary>
     private static void SelectWithTravel(FreeTextAnnotationControl c)
     {
-        if (!c.IsLoaded) { c.AttachedToVisualTree += (_, _) => { if (c.IsSelected) SelectWithTravel(c); }; return; }
+        if (!c.IsLoaded)
+        {
+            c.Loaded -= OnPendingSelectionLoaded;
+            c.Loaded += OnPendingSelectionLoaded;
+            return;
+        }
         if (c.Parent is not Canvas parent || !parent.IsAttachedToVisualTree()) { UpdateAdornerState(c); return; }
+        if (!ShouldAnimateHighlight(c))
+        {
+            var overlay = ShowImmediately(c, parent);
+            RememberSelection(c, parent, overlay.FrameRect);
+            return;
+        }
 
         var existing = _overlays.TryGetValue(c, out var found) ? found : null;
         var target = AnnotationOverlay.GetFrameRect(c);
@@ -108,7 +123,8 @@ internal static class AnnotationAdornerService
             RememberSelection(c, parent, target);
             Dispatcher.UIThread.Post(() =>
             {
-                if (_overlays.TryGetValue(c, out var now) && ReferenceEquals(now, created)) created.ShowHighlight(c);
+                if (ShouldAnimateHighlight(c) && _overlays.TryGetValue(c, out var now) && ReferenceEquals(now, created))
+                    created.ShowHighlight(c);
             }, DispatcherPriority.Render);
             return;
         }
@@ -124,6 +140,35 @@ internal static class AnnotationAdornerService
         _lastFrames[parent] = traveler;
         RememberSelection(c, parent, target);
         traveler.AnimateFrom(c, fromRect);
+    }
+
+    private static void OnPendingSelectionLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not FreeTextAnnotationControl c) return;
+        c.Loaded -= OnPendingSelectionLoaded;
+        if (c.IsSelected) SelectWithTravel(c);
+    }
+
+    private static AnnotationOverlay ShowImmediately(FreeTextAnnotationControl c, Canvas parent)
+    {
+        if (!_overlays.TryGetValue(c, out var overlay))
+        {
+            overlay = new AnnotationOverlay();
+            parent.Children.Add(overlay);
+            _overlays[c] = overlay;
+        }
+        overlay.ShowImmediately(c);
+        RememberFrame(c, overlay);
+        return overlay;
+    }
+
+    internal static void FinishHighlightAnimations(Canvas layer)
+    {
+        foreach (var overlay in layer.Children.OfType<AnnotationOverlay>().ToArray())
+        {
+            if (overlay.CompleteFade()) continue;
+            if (OwnerOf(overlay) is { } owner) overlay.ShowImmediately(owner);
+        }
     }
 
     /// <summary>Remember the box the next selection should spring from.</summary>
@@ -244,6 +289,12 @@ internal static class AnnotationAdornerService
     {
         if (c.Parent is not Canvas parent) return;
         if (!parent.IsAttachedToVisualTree()) return;
+        if (!ShouldAnimateHighlight(c))
+        {
+            var overlay = ShowImmediately(c, parent);
+            if (c.IsSelected) RememberSelection(c, parent, overlay.FrameRect);
+            return;
+        }
         if (_overlays.TryGetValue(c, out var ex))
         {
             ex.RefreshHighlight(c);
@@ -273,7 +324,8 @@ internal static class AnnotationAdornerService
             o.UpdatePosition(c);
             Dispatcher.UIThread.Post(() =>
             {
-                if (_overlays.TryGetValue(c, out var current) && ReferenceEquals(current, o)) o.ShowHighlight(c);
+                if (ShouldAnimateHighlight(c) && _overlays.TryGetValue(c, out var current) && ReferenceEquals(current, o))
+                    o.ShowHighlight(c);
             }, DispatcherPriority.Render);
         }
         RememberFrame(c, o);
@@ -282,8 +334,14 @@ internal static class AnnotationAdornerService
     private static void Hide(FreeTextAnnotationControl c)
     {
         if (!_overlays.TryGetValue(c, out var o)) return;
-        // Fade out first; the overlay leaves the tree once the animation has finished.
-        o.FadeOut(() =>
+        if (!ShouldAnimateHighlight(c))
+        {
+            o.CancelFade();
+            RemoveOverlay();
+        }
+        else o.FadeOut(RemoveOverlay);
+
+        void RemoveOverlay()
         {
             // Dropped or handed over to another annotation while the fade ran: leave it alone.
             if (!_overlays.TryGetValue(c, out var current) || !ReferenceEquals(current, o)) return;
@@ -300,7 +358,7 @@ internal static class AnnotationAdornerService
                     _lastSelectedRects[p] = o.FrameRect;
                 try { p.Children.Remove(o); } catch (InvalidOperationException) { }
             }
-        });
+        }
     }
 
     private static void RemoveNow(FreeTextAnnotationControl c)
@@ -458,13 +516,7 @@ internal sealed class AnnotationOverlay : Canvas
         };
         // Wait a frame past the transition so the overlay never disappears mid-fade.
         _fadeTimer = new DispatcherTimer { Interval = HighlightFadeDuration + TimeSpan.FromMilliseconds(30) };
-        _fadeTimer.Tick += (_, _) =>
-        {
-            _fadeTimer.Stop();
-            var completed = _fadeCompleted;
-            _fadeCompleted = null;
-            completed?.Invoke();
-        };
+        _fadeTimer.Tick += (_, _) => CompleteFade();
         _motionTimer.Tick += OnMotionTick;
     }
 
@@ -479,6 +531,16 @@ internal sealed class AnnotationOverlay : Canvas
 
     /// <summary>Current animated frame in canvas coordinates.</summary>
     internal Rect FrameRect => new(_value[0], _value[1], Math.Max(0, _value[2]), Math.Max(0, _value[3]));
+
+    public void ShowImmediately(FreeTextAnnotationControl c)
+    {
+        CancelFade();
+        var transitions = Transitions;
+        Transitions = null;
+        UpdatePosition(c);
+        Opacity = 1;
+        Transitions = transitions;
+    }
 
     public void ShowHighlight(FreeTextAnnotationControl c)
     {
@@ -583,7 +645,7 @@ internal sealed class AnnotationOverlay : Canvas
         if (!moving)
         {
             for (var i = 0; i < 4; i++) { _value[i] = _target[i]; _velocity[i] = 0; }
-            _motionTimer.Stop();
+            CancelMotion();
             _traveling = false;
         }
         ApplyFrame();
@@ -626,6 +688,15 @@ internal sealed class AnnotationOverlay : Canvas
         _fadeCompleted = completed;
         Opacity = 0;
         _fadeTimer.Start();
+    }
+
+    internal bool CompleteFade()
+    {
+        var completed = _fadeCompleted;
+        if (completed is null) return false;
+        CancelFade();
+        completed();
+        return true;
     }
 
     public void CancelFade()

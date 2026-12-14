@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using AtomUI.Icons.AntDesign;
+using AcrfAnnotationTool.Controls;
 using AcrfAnnotationTool.Controls.Menus;
 using PdfViewerControl.Controls.Annotation;
 using PdfViewerControl.Text;
@@ -300,7 +300,7 @@ public partial class PdfViewer
         var copy = new MenuEntry
         {
             Header = "复制原文",
-            Icon = new CopyOutlined { Width = 16, Height = 16 },
+            Icon = new ArcIcon(ArcIcons.Copy, 16),
             IsEnabled = _pdfTextSelection?.HasSelection == true,
             InputGesture = new KeyGesture(Key.C, KeyModifiers.Control)
         };
@@ -308,14 +308,14 @@ public partial class PdfViewer
         var all = new MenuEntry
         {
             Header = "选择当前页全部原文",
-            Icon = new SelectOutlined { Width = 16, Height = 16 },
+            Icon = new ArcIcon(ArcIcons.TextSelect, 16),
             InputGesture = new KeyGesture(Key.A, KeyModifiers.Control)
         };
         all.Click += (_, _) => { Focus(); ClearSelection(); _pdfTextSelection?.SelectPage(_currentPageIndex); };
         var find = new MenuEntry
         {
             Header = "搜索 PDF 原文",
-            Icon = new SearchOutlined { Width = 16, Height = 16 },
+            Icon = new ArcIcon(ArcIcons.Search, 16),
             HasSeparatorBefore = true,
             InputGesture = new KeyGesture(Key.F, KeyModifiers.Control)
         };
