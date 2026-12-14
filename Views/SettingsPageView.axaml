@@ -1,0 +1,468 @@
+<UserControl
+    Height="396"
+    Width="640"
+    x:Class="AcrfAnnotationTool.Views.SettingsPageView"
+    x:CompileBindings="True"
+    x:DataType="vm:AcrfDocumentViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:atom="https://atomui.net"
+    xmlns:controls="using:AcrfAnnotationTool.Controls"
+    xmlns:menus="using:AcrfAnnotationTool.Controls.Menus"
+    xmlns:vm="using:AcrfAnnotationTool.ViewModels.Documents"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+        <Style Selector="Button.arc-nav-item">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#FF64748B" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <Style Selector="Button.arc-nav-item /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style Selector="Button.arc-nav-item:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#0D0F172A" />
+        </Style>
+        <Style Selector="Button.arc-nav-item:pointerover">
+            <Setter Property="Foreground" Value="#FF181D1F" />
+        </Style>
+        <Style Selector="Button.arc-nav-item.active">
+            <Setter Property="Foreground" Value="#FF181D1F" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="Button.arc-nav-item.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <Style Selector="Button.arc-seg-item">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#FF64748B" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="MinWidth" Value="62" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.arc-seg-item /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="Button.arc-seg-item:pointerover">
+            <Setter Property="Foreground" Value="#FF181D1F" />
+        </Style>
+        <Style Selector="Button.arc-seg-item:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.arc-seg-item.active">
+            <Setter Property="Foreground" Value="#FF181D1F" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+
+        <Style Selector="Border.arc-icon-tile">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="#FFF3F4F6" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+        <Style Selector="Border.arc-settings-group">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#FFE6E8EC" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="16,2" />
+        </Style>
+        <Style Selector="Border.arc-row-divider">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="#FFF1F3F5" />
+        </Style>
+        <Style Selector="Border.arc-seg-track">
+            <Setter Property="Background" Value="#FFF2F4F7" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border ClipToBounds="True" CornerRadius="17">
+        <DockPanel>
+            <!-- Left tinted navigation rail -->
+            <Border
+                Background="#FFF7F8FA"
+                BorderBrush="#FFECEEF2"
+                BorderThickness="0,0,1,0"
+                DockPanel.Dock="Left"
+                Width="176">
+                <DockPanel>
+                    <TextBlock
+                        DockPanel.Dock="Top"
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        Foreground="#FF181D1F"
+                        Margin="18,18,16,12"
+                        Text="设置" />
+
+                    <Border
+                        BorderBrush="#FFECEEF2"
+                        BorderThickness="0,1,0,0"
+                        DockPanel.Dock="Bottom"
+                        Padding="16,10">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <Ellipse
+                                Fill="#FF10B981"
+                                Height="6"
+                                VerticalAlignment="Center"
+                                Width="6" />
+                            <TextBlock
+                                FontSize="11.5"
+                                Foreground="#FF64748B"
+                                Text="更改即时保存"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <Panel Margin="8,2,8,10" VerticalAlignment="Top" x:Name="NavHostPanel">
+                        <menus:GlidingIndicator
+                            BoxShadow="0 1 2 0 #0D000000"
+                            CornerRadius="10"
+                            Fill="White"
+                            Spring="Snappy"
+                            Stroke="#FFE6E8EC"
+                            StrokeThickness="1"
+                            x:Name="NavSelectionPill" />
+                        <StackPanel Spacing="2" x:Name="NavItemsPanel">
+                            <Button
+                                Classes="arc-nav-item active"
+                                Click="OnNavItemClick"
+                                Tag="0"
+                                x:Name="NavDomainButton">
+                                <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                    <controls:ArcIcon Data="{x:Static controls:ArcIcons.Layers}" Height="15" Width="15" />
+                                    <TextBlock Text="注释与域" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                Classes="arc-nav-item"
+                                Click="OnNavItemClick"
+                                Tag="1"
+                                x:Name="NavEditorButton">
+                                <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                    <controls:ArcIcon Data="{x:Static controls:ArcIcons.SquarePen}" Height="15" Width="15" />
+                                    <TextBlock Text="编辑与语言" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                Classes="arc-nav-item"
+                                Click="OnNavItemClick"
+                                Tag="2"
+                                x:Name="NavMotionButton">
+                                <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                    <controls:ArcIcon Data="{x:Static controls:ArcIcons.Sparkles}" Height="15" Width="15" />
+                                    <TextBlock Text="界面与动效" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Panel>
+                </DockPanel>
+            </Border>
+
+            <!-- Right section content pane -->
+            <ScrollViewer Background="White" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <Panel Margin="24,20,24,22">
+                    <!-- Section 0: 注释与域 -->
+                    <StackPanel IsVisible="True" Spacing="14" x:Name="DomainSectionPanel">
+                        <StackPanel Spacing="3">
+                            <TextBlock
+                                FontSize="17"
+                                FontWeight="SemiBold"
+                                Foreground="#FF181D1F"
+                                Text="注释与域" />
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="#FF64748B"
+                                Text="配置页面顶部 Domain 注释的位置偏移及同域颜色分类规则。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <Border Classes="arc-settings-group">
+                            <StackPanel>
+                                <!-- Row 1: Offsets -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,14">
+                                    <Border Classes="arc-icon-tile" Grid.Column="0">
+                                        <controls:ArcIcon
+                                            Data="{x:Static controls:ArcIcons.Move}"
+                                            Foreground="#FF475569"
+                                            Height="16"
+                                            Width="16" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock
+                                            FontSize="13"
+                                            FontWeight="Medium"
+                                            Foreground="#FF181D1F"
+                                            Text="Domain 注释位置" />
+                                        <TextBlock
+                                            FontSize="11.5"
+                                            Foreground="#FF64748B"
+                                            Text="距离页面左上角的基准偏移（拖拽或输入）"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Column="2"
+                                        Margin="10,0,0,0"
+                                        Orientation="Horizontal"
+                                        Spacing="6"
+                                        VerticalAlignment="Center">
+                                        <controls:ScrubInput
+                                            AutomationProperties.Name="水平偏移"
+                                            Label="X"
+                                            Maximum="1000"
+                                            Minimum="0"
+                                            Precision="0"
+                                            ResetValue="8"
+                                            Step="1"
+                                            Unit="px"
+                                            Value="8"
+                                            ValueChanged="OnOffsetScrubValueChanged"
+                                            Width="82"
+                                            x:Name="DomainAnnotationHorizontalOffsetInput" />
+                                        <controls:ScrubInput
+                                            AutomationProperties.Name="垂直偏移"
+                                            Label="Y"
+                                            Maximum="1000"
+                                            Minimum="0"
+                                            Precision="0"
+                                            ResetValue="8"
+                                            Step="1"
+                                            Unit="px"
+                                            Value="8"
+                                            ValueChanged="OnOffsetScrubValueChanged"
+                                            Width="82"
+                                            x:Name="DomainAnnotationVerticalOffsetInput" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Classes="arc-row-divider" />
+
+                                <!-- Row 2: Domain Color Grouping Mode -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,14">
+                                    <Border Classes="arc-icon-tile" Grid.Column="0">
+                                        <controls:ArcIcon
+                                            Data="{x:Static controls:ArcIcons.Palette}"
+                                            Foreground="#FF475569"
+                                            Height="16"
+                                            Width="16" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock
+                                            FontSize="13"
+                                            FontWeight="Medium"
+                                            Foreground="#FF181D1F"
+                                            Text="颜色分类方式" />
+                                        <TextBlock
+                                            FontSize="11.5"
+                                            Foreground="#FF64748B"
+                                            Text="按 Form 名称时，跨页同域注释与顶部 Domain 注释保持一致"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Border Classes="arc-seg-track" Grid.Column="2" Margin="10,0,0,0">
+                                        <Panel x:Name="DomainColorModeHost">
+                                            <menus:GlidingIndicator
+                                                BoxShadow="0 1 2 0 #10000000"
+                                                CornerRadius="7"
+                                                Fill="White"
+                                                Spring="Snappy"
+                                                Stroke="#FFE6E8EC"
+                                                StrokeThickness="1"
+                                                x:Name="DomainColorModePill" />
+                                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <Button
+                                                    Classes="arc-seg-item active"
+                                                    Click="OnDomainColorModeButtonClick"
+                                                    Content="按页码"
+                                                    x:Name="DomainColorByPageButton" />
+                                                <Button
+                                                    Classes="arc-seg-item"
+                                                    Click="OnDomainColorModeButtonClick"
+                                                    Content="按 Form 名称"
+                                                    x:Name="DomainColorByFormNameButton" />
+                                            </StackPanel>
+                                        </Panel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Section 1: 编辑与语言 -->
+                    <StackPanel IsVisible="False" Spacing="14" x:Name="EditorSectionPanel">
+                        <StackPanel Spacing="3">
+                            <TextBlock
+                                FontSize="17"
+                                FontWeight="SemiBold"
+                                Foreground="#FF181D1F"
+                                Text="编辑与语言" />
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="#FF64748B"
+                                Text="切换注释文本语言字体以及控制 PDF 页面上的直接编辑权限。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <Border Classes="arc-settings-group">
+                            <StackPanel>
+                                <!-- Row 1: Language -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,14">
+                                    <Border Classes="arc-icon-tile" Grid.Column="0">
+                                        <controls:ArcIcon
+                                            Data="{x:Static controls:ArcIcons.Languages}"
+                                            Foreground="#FF475569"
+                                            Height="16"
+                                            Width="16" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock
+                                            FontSize="13"
+                                            FontWeight="Medium"
+                                            Foreground="#FF181D1F"
+                                            Text="注释语言" />
+                                        <TextBlock
+                                            FontSize="11.5"
+                                            Foreground="#FF64748B"
+                                            Text="切换 PDF 注释字体及 CDISC 域名称显示语言"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Border Classes="arc-seg-track" Grid.Column="2" Margin="10,0,0,0">
+                                        <Panel x:Name="LanguageModeHost">
+                                            <menus:GlidingIndicator
+                                                BoxShadow="0 1 2 0 #10000000"
+                                                CornerRadius="7"
+                                                Fill="White"
+                                                Spring="Snappy"
+                                                Stroke="#FFE6E8EC"
+                                                StrokeThickness="1"
+                                                x:Name="LanguageModePill" />
+                                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <Button
+                                                    Classes="arc-seg-item active"
+                                                    Click="OnLanguageButtonClick"
+                                                    Content="English"
+                                                    x:Name="LanguageEnButton" />
+                                                <Button
+                                                    Classes="arc-seg-item"
+                                                    Click="OnLanguageButtonClick"
+                                                    Content="中文"
+                                                    x:Name="LanguageZhButton" />
+                                            </StackPanel>
+                                        </Panel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Classes="arc-row-divider" />
+
+                                <!-- Row 2: PDF Annotation Editing -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,14">
+                                    <Border Classes="arc-icon-tile" Grid.Column="0">
+                                        <controls:ArcIcon
+                                            Data="{x:Static controls:ArcIcons.Pencil}"
+                                            Foreground="#FF475569"
+                                            Height="16"
+                                            Width="16" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock
+                                            FontSize="13"
+                                            FontWeight="Medium"
+                                            Foreground="#FF181D1F"
+                                            Text="允许编辑 PDF 注释" />
+                                        <TextBlock
+                                            FontSize="11.5"
+                                            Foreground="#FF64748B"
+                                            Text="开启后可编辑文本、大小和样式；关闭后仍可选择和拖动位置"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <atom:ToggleSwitch
+                                        AutomationProperties.Name="允许编辑 PDF 注释"
+                                        Grid.Column="2"
+                                        IsCheckedChanged="OnPdfAnnotationEditingChanged"
+                                        Margin="10,0,0,0"
+                                        OffContent="关"
+                                        OnContent="开"
+                                        VerticalAlignment="Center"
+                                        x:Name="PdfAnnotationEditingToggleSwitch" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Section 2: 界面与动效 -->
+                    <StackPanel IsVisible="False" Spacing="14" x:Name="MotionSectionPanel">
+                        <StackPanel Spacing="3">
+                            <TextBlock
+                                FontSize="17"
+                                FontWeight="SemiBold"
+                                Foreground="#FF181D1F"
+                                Text="界面与动效" />
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="#FF64748B"
+                                Text="调整表格与 PDF 预览区的交互反馈动效。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <Border Classes="arc-settings-group">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,14">
+                                    <Border Classes="arc-icon-tile" Grid.Column="0">
+                                        <controls:ArcIcon
+                                            Data="{x:Static controls:ArcIcons.Sparkles}"
+                                            Foreground="#FF475569"
+                                            Height="16"
+                                            Width="16" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock
+                                            FontSize="13"
+                                            FontWeight="Medium"
+                                            Foreground="#FF181D1F"
+                                            Text="选中与悬停动画" />
+                                        <TextBlock
+                                            FontSize="11.5"
+                                            Foreground="#FF64748B"
+                                            Text="控制表格单元格选中和 PDF 注释选中、悬停时的动画，不影响高亮或选择"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <atom:ToggleSwitch
+                                        AutomationProperties.Name="选中与悬停动画"
+                                        Grid.Column="2"
+                                        IsCheckedChanged="OnSelectionAnimationsChanged"
+                                        Margin="10,0,0,0"
+                                        OffContent="关"
+                                        OnContent="开"
+                                        VerticalAlignment="Center"
+                                        x:Name="SelectionAnimationsToggleSwitch" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Panel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

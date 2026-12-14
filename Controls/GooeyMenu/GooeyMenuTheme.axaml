@@ -1,0 +1,79 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:AcrfAnnotationTool.Controls">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="GooeyMenuLiquidBrush" Color="#FF353535" />
+            <SolidColorBrush x:Key="GooeyMenuLiquidHoverBrush" Color="#FF1F1F1F" />
+            <SolidColorBrush x:Key="GooeyMenuLiquidForegroundBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="GooeyMenuDangerBrush" Color="#FFE5484D" />
+            <SolidColorBrush x:Key="GooeyMenuDangerForegroundBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="GooeyMenuLabelBackgroundBrush" Color="#F5FFFFFF" />
+            <SolidColorBrush x:Key="GooeyMenuLabelBorderBrush" Color="#73CACACA" />
+            <SolidColorBrush x:Key="GooeyMenuShortcutBackgroundBrush" Color="#121D1D1D" />
+            <SolidColorBrush x:Key="GooeyMenuShortcutForegroundBrush" Color="#FF6B7280" />
+            <SolidColorBrush x:Key="GooeyMenuFocusRingBrush" Color="#B81F1F1F" />
+            <SolidColorBrush x:Key="GooeyMenuForegroundBrush" Color="#FF181D1F" />
+            <BoxShadows x:Key="GooeyMenuBubbleShadow">0 6 18 0 #11000000, 0 1 3 0 #09000000</BoxShadows>
+            <BoxShadows x:Key="GooeyMenuLabelShadow">0 20 48 0 #1B000000, 0 3 10 0 #0B000000</BoxShadows>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="GooeyMenuLiquidBrush" Color="#FFBEBEBE" />
+            <SolidColorBrush x:Key="GooeyMenuLiquidHoverBrush" Color="#FFE1E1E1" />
+            <SolidColorBrush x:Key="GooeyMenuLiquidForegroundBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="GooeyMenuDangerBrush" Color="#FFE5484D" />
+            <SolidColorBrush x:Key="GooeyMenuDangerForegroundBrush" Color="#FF141414" />
+            <SolidColorBrush x:Key="GooeyMenuLabelBackgroundBrush" Color="#EB262626" />
+            <SolidColorBrush x:Key="GooeyMenuLabelBorderBrush" Color="#8C585858" />
+            <SolidColorBrush x:Key="GooeyMenuShortcutBackgroundBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="GooeyMenuShortcutForegroundBrush" Color="#FFA4A4A4" />
+            <SolidColorBrush x:Key="GooeyMenuFocusRingBrush" Color="#B8E1E1E1" />
+            <SolidColorBrush x:Key="GooeyMenuForegroundBrush" Color="#FFF1F1F1" />
+            <BoxShadows x:Key="GooeyMenuBubbleShadow">0 8 22 0 #38000000</BoxShadows>
+            <BoxShadows x:Key="GooeyMenuLabelShadow">0 22 55 0 #57000000</BoxShadows>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <ControlTheme x:Key="{x:Type controls:GooeyMenu}" TargetType="controls:GooeyMenu">
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Size" Value="56" />
+        <Setter Property="Gap" Value="14" />
+        <Setter Property="LiquidBrush" Value="{DynamicResource GooeyMenuLiquidBrush}" />
+        <Setter Property="LiquidHoverBrush" Value="{DynamicResource GooeyMenuLiquidHoverBrush}" />
+        <Setter Property="LiquidForeground" Value="{DynamicResource GooeyMenuLiquidForegroundBrush}" />
+        <Setter Property="DangerBrush" Value="{DynamicResource GooeyMenuDangerBrush}" />
+        <Setter Property="DangerForeground" Value="{DynamicResource GooeyMenuDangerForegroundBrush}" />
+        <Setter Property="LabelBackground" Value="{DynamicResource GooeyMenuLabelBackgroundBrush}" />
+        <Setter Property="LabelBorderBrush" Value="{DynamicResource GooeyMenuLabelBorderBrush}" />
+        <Setter Property="ShortcutBackground" Value="{DynamicResource GooeyMenuShortcutBackgroundBrush}" />
+        <Setter Property="ShortcutForeground" Value="{DynamicResource GooeyMenuShortcutForegroundBrush}" />
+        <Setter Property="FocusRingBrush" Value="{DynamicResource GooeyMenuFocusRingBrush}" />
+        <Setter Property="BubbleShadow" Value="{DynamicResource GooeyMenuBubbleShadow}" />
+        <Setter Property="LabelShadow" Value="{DynamicResource GooeyMenuLabelShadow}" />
+        <Setter Property="LabelCornerRadius" Value="9999" />
+        <Setter Property="Foreground" Value="{DynamicResource GooeyMenuForegroundBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="controls:GooeyMenu">
+                <controls:GooeyMenuStage Name="PART_Stage" ClipToBounds="False">
+                    <controls:GooeyMenuSurface Name="PART_Surface" />
+                    <TextBlock Name="PART_Status"
+                               Width="1"
+                               Height="1"
+                               Opacity="0"
+                               IsHitTestVisible="False"
+                               HorizontalAlignment="Left"
+                               VerticalAlignment="Top"
+                               AutomationProperties.LiveSetting="Polite" />
+                </controls:GooeyMenuStage>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>
